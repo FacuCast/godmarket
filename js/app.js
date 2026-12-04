@@ -64,7 +64,6 @@ class GodMarketApp {
     this.renderProducts();
     this.updateCartUI();
     this.updateOrdersBadges();
-    this.updateStoreStatusUI();
     this.updateDeliveryUI(window.cartManager.deliveryType);
     this.initVisitCounter();
     const inRangeToggle = document.getElementById('toggle-filter-in-range');
@@ -73,9 +72,6 @@ class GodMarketApp {
 
     // Solicitar ubicación real automáticamente al ingresar
     this.promptRealLocationOnEntry();
-
-    // Actualizar estado del horario de la tienda cada minuto
-    setInterval(() => this.updateStoreStatusUI(), 60000);
 
     // Suscribirse a cambios en el carrito
     window.cartManager.subscribe(() => {
@@ -616,11 +612,6 @@ class GodMarketApp {
           timeInput.classList.add('is-invalid');
           isValid = false;
           if (!firstInvalidField) firstInvalidField = timeInput;
-        } else if (!this.isStoreOpen() && (timeVal.toLowerCase().includes('ahora') || timeVal.toLowerCase().includes('antes posible'))) {
-          timeInput.classList.add('is-invalid');
-          isValid = false;
-          if (!firstInvalidField) firstInvalidField = timeInput;
-          this.showToast("El local está cerrado (08:30 a 20:00 hs). Elegí un horario programado.", 'warn');
         } else {
           timeInput.classList.remove('is-invalid');
         }
@@ -949,6 +940,10 @@ class GodMarketApp {
   renderStories() {
     const container = document.getElementById('stories-slider');
     if (!container) return;
+    const storiesSection = container.closest('.stories-section');
+    const hasCatalog = window.productManager.getAllBusinesses().length > 0 ||
+      window.productManager.getAllProducts().length > 0;
+    if (storiesSection) storiesSection.hidden = !hasCatalog;
 
     const stories = [
       { id: 'cafeterias', name: 'Cafeterías', icon: 'coffee' },
@@ -962,14 +957,15 @@ class GodMarketApp {
     container.innerHTML = stories.map(s => {
       const isActive = (s.id === 'cafeterias' && this.selectedBusiness === 'todos' && this.currentCategory === 'todos') || (this.currentCategory === s.id);
       return `
-        <div class="story-bubble ${isActive ? 'active' : ''}" 
-             onclick="window.app.handleCategoryClick('${s.id}')"
-             title="${s.name}">
-          <div class="story-ring">
-            <div class="story-avatar-inner">${this.icon(s.icon, 23)}</div>
-          </div>
+        <button type="button" class="story-bubble ${isActive ? 'active' : ''}"
+                aria-pressed="${isActive}"
+                onclick="window.app.handleCategoryClick('${s.id}')"
+                title="${s.name}">
+          <span class="story-ring">
+            <span class="story-avatar-inner">${this.icon(s.icon, 23)}</span>
+          </span>
           <span class="story-label">${s.name}</span>
-        </div>
+        </button>
       `;
     }).join('');
   }
@@ -1090,12 +1086,11 @@ class GodMarketApp {
   renderFilterChips() {
     const container = document.getElementById('filter-chips-slider');
     if (!container) return;
+    const hasBusinesses = window.productManager.getAllBusinesses().length > 0;
+    container.hidden = !hasBusinesses;
 
     const filters = [
       { id: 'all', label: 'Todos los locales', icon: 'grid' },
-      { id: 'open', label: 'Abiertos ahora', icon: 'clock' },
-      { id: 'freeShipping', label: 'Envío bonificado', icon: 'delivery' },
-      { id: 'topRated', label: 'Destacados 4.9+', icon: 'star' },
       { id: 'near', label: 'Más cercanos', icon: 'map-pin' }
     ];
 
@@ -1121,22 +1116,11 @@ class GodMarketApp {
     if (!container) return;
 
     const totalAll = window.productManager.getAllBusinesses().length;
+    const section = container.closest('.cafeterias-god-section');
+    if (section) section.hidden = totalAll === 0;
 
-    // Si aún no hay comercios registrados en el marketplace
     if (totalAll === 0) {
-      container.innerHTML = `
-        <div class="marketplace-empty-state" style="grid-column: 1 / -1; text-align: center; padding: 44px 24px; color: var(--cream-muted); background: var(--green-card); border-radius: 20px; border: 1px dashed rgba(200,169,106,0.3); margin: 12px 0;">
-          <div class="gm-empty-icon-circle">${this.icon('store', 28)}</div>
-          <h3 style="color: var(--cream); font-size: 1.35rem; margin-bottom: 8px;">Todavía no hay locales publicados</h3>
-          <p style="font-size: 0.88rem; max-width: 480px; margin: 0 auto 18px auto; line-height: 1.55; color: var(--cream-muted);">
-            Si tenés una cafetería o pastelería, podés sumarla para que aparezca acá.
-          </p>
-          <button class="btn-primary" onclick="window.sellerPortal.chooseRole('vendedor')" style="width: auto; padding: 11px 26px; font-size: 0.9rem; margin: 0 auto;">
-            ${this.icon('store', 16)}
-            <span>Sumar mi local</span>
-          </button>
-        </div>
-      `;
+      container.innerHTML = '';
       return;
     }
 
@@ -1177,7 +1161,7 @@ class GodMarketApp {
       const distLabel = this.formatDistanceLabel(b.computedDistanceKm !== null && b.computedDistanceKm !== undefined ? b.computedDistanceKm : parseFloat(b.distance));
 
       return `
-        <div class="cafeteria-god-card" onclick="window.app.setBusiness('${b.id}')" title="Ver menú de ${this.escapeHTML(b.name)}">
+        <div class="cafeteria-god-card" role="button" tabindex="0" aria-label="Ver menú de ${this.escapeHTML(b.name)}" onclick="window.app.setBusiness('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Ver menú de ${this.escapeHTML(b.name)}">
           <div class="cafeteria-card-img-wrap" style="position: relative;">
             <img class="cafeteria-card-img" src="${this.escapeHTML(this.safeImageUrl(b.cover, 'assets/images/lumiere_cafe.webp'))}" alt="${this.escapeHTML(b.name)}" loading="lazy">
             ${promoBadgeHtml}
@@ -1187,8 +1171,6 @@ class GodMarketApp {
             <h4 class="cafeteria-card-title">${this.escapeHTML(b.name)}</h4>
             <p class="cafeteria-card-sub">${this.escapeHTML(b.tagline)}</p>
             <div class="cafeteria-card-meta">
-              <span class="star-gold">${this.icon('star-filled', 13)} ${b.rating}</span>
-              <span>·</span>
               <span>${this.escapeHTML(distLabel || b.neighborhood || 'Garín')}</span>
               <span>·</span>
               <span>Radio ${b.deliveryRadiusKm || 5} km</span>
@@ -1219,8 +1201,9 @@ class GodMarketApp {
     }
 
     let html = `
-      <div class="business-chip ${this.selectedBusiness === 'todos' ? 'active' : ''}" 
-           onclick="window.app.setBusiness('todos')">
+      <div class="business-chip ${this.selectedBusiness === 'todos' ? 'active' : ''}" role="button" tabindex="0"
+           aria-pressed="${this.selectedBusiness === 'todos'}"
+           onclick="window.app.setBusiness('todos')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
         <div class="business-chip-avatar">${this.icon('grid', 15)}</div>
         <div class="business-chip-info">
           <span class="business-chip-name">Todas (${businesses.length})</span>
@@ -1232,14 +1215,14 @@ class GodMarketApp {
     businesses.forEach(b => {
       const isActive = this.selectedBusiness === b.id;
       html += `
-        <div class="business-chip ${isActive ? 'active' : ''}" 
-             onclick="window.app.setBusiness('${b.id}')">
+        <div class="business-chip ${isActive ? 'active' : ''}" role="button" tabindex="0"
+             aria-pressed="${isActive}"
+             onclick="window.app.setBusiness('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <div class="business-chip-avatar">${this.avatarIcon(b.avatar, 16)}</div>
           <div class="business-chip-info">
             <span class="business-chip-name">${this.escapeHTML(b.name)}</span>
             <span class="business-chip-zone">${this.escapeHTML(b.neighborhood || 'Garín')}</span>
           </div>
-          <div class="business-chip-rating gm-inline-label">${this.icon('star-filled', 11)} ${b.rating || 5.0}</div>
         </div>
       `;
     });
@@ -1298,13 +1281,19 @@ class GodMarketApp {
       return;
     }
 
-    const cleanBadge = this.cleanText(business.badge) || 'Destacado';
+    const cleanBadge = this.cleanText(business.badge);
     const bLat = business.lat !== undefined ? business.lat : -34.42157;
     const bLng = business.lng !== undefined ? business.lng : -58.73665;
     const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
     const radius = business.deliveryRadiusKm || 5.0;
     const inRange = dist <= radius;
     const distText = this.formatDistanceLabel(dist);
+    const deliveryFee = Number.isFinite(Number(business.deliveryFee))
+      ? Number(business.deliveryFee)
+      : window.cartManager.deliveryFee;
+    const freeShippingFrom = Number.isFinite(Number(business.freeShippingFrom))
+      ? Math.max(0, Number(business.freeShippingFrom))
+      : 45000;
 
     container.style.display = 'block';
     container.innerHTML = `
@@ -1329,9 +1318,8 @@ class GodMarketApp {
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <h3 class="font-serif gm-inline-label" style="font-size: 1.4rem; margin-bottom: 2px;">
                 <span>${this.escapeHTML(business.name)}</span>
-                <span style="color: var(--success); display: inline-flex;">${this.icon('verified', 17)}</span>
               </h3>
-              <span class="store-spotlight-badge">${this.escapeHTML(cleanBadge)}</span>
+              ${cleanBadge ? `<span class="store-spotlight-badge">${this.escapeHTML(cleanBadge)}</span>` : ''}
             </div>
             <p style="font-size: 0.84rem; color: var(--cream-muted); margin-bottom: 8px; line-height: 1.4;">
               ${this.escapeHTML(business.tagline)}
@@ -1339,9 +1327,7 @@ class GodMarketApp {
             <div style="display: flex; align-items: center; gap: 10px; font-size: 0.76rem; color: var(--text-muted); flex-wrap: wrap;">
               <span class="gm-inline-label">${this.icon('map-pin', 13)} ${this.escapeHTML(business.address || business.neighborhood)}</span>
               <span>·</span>
-              <span class="gm-inline-label">${this.icon('star-filled', 13)} ${business.rating} (${business.reviews} opiniones)</span>
-              <span>·</span>
-              <span class="gm-inline-label">${this.icon('clock', 13)} ${this.escapeHTML(business.schedule || '08:30 a 20:00 hs')}</span>
+              <span class="gm-inline-label">${this.icon('clock', 13)} ${this.escapeHTML(business.schedule || 'Horario a confirmar')}</span>
             </div>
 
             <!-- Badge dinámico de Cobertura -->
@@ -1357,7 +1343,7 @@ class GodMarketApp {
             ${this.icon('delivery', 18)}
             <div>
               <strong style="color: var(--cream);">Logística a cargo de ${this.escapeHTML(business.name)}:</strong>
-              <div>Cadetería propia con caja térmica. Entrega estimada: <strong>${this.escapeHTML(business.deliveryTime)}</strong> (Costo: ${window.cartManager.formatCurrency(business.deliveryFee)}). Envío sin cargo desde ${window.cartManager.formatCurrency(business.freeShippingFrom || 45000)}.</div>
+              <div>El local coordina la entrega. Demora estimada: <strong>${this.escapeHTML(business.deliveryTime || 'a confirmar')}</strong>. Costo de envío: ${window.cartManager.formatCurrency(deliveryFee)}. Envío bonificado desde ${window.cartManager.formatCurrency(freeShippingFrom)}.</div>
               <div class="gm-inline-label" style="margin-top: 6px; font-size: 0.74rem; font-weight: 600; color: ${inRange ? 'var(--success)' : 'var(--danger)'};">
                 ${inRange
                   ? `${this.icon('check-circle', 13)} Tu dirección está dentro del radio de entrega (${this.escapeHTML(distText)} / ${radius} km).`
@@ -1425,6 +1411,23 @@ class GodMarketApp {
     if (products.length === 0) {
       const totalInMarket = window.productManager.getAllProducts().length;
       if (totalInMarket === 0) {
+        const totalBusinesses = window.productManager.getAllBusinesses().length;
+        if (totalBusinesses === 0) {
+          container.innerHTML = `
+            <div class="marketplace-empty-state" style="text-align: center; padding: 44px 24px; color: var(--cream-muted); background: var(--green-card); border-radius: 20px; border: 1px dashed rgba(200,169,106,0.3); margin: 20px 0;">
+              <div class="gm-empty-icon-circle">${this.icon('store', 28)}</div>
+              <h3 style="color: var(--cream); font-size: 1.35rem; margin-bottom: 8px;">Todavía no hay locales publicados</h3>
+              <p style="font-size: 0.88rem; max-width: 480px; margin: 0 auto 18px auto; line-height: 1.55; color: var(--cream-muted);">
+                Cuando haya comercios disponibles en Garín y alrededores, vas a poder explorar sus propuestas desde acá.
+              </p>
+              <button class="btn-primary" onclick="window.sellerPortal.chooseRole('vendedor')" style="width: auto; padding: 11px 26px; font-size: 0.9rem; margin: 0 auto;">
+                ${this.icon('store', 16)}
+                <span>Sumar mi local</span>
+              </button>
+            </div>
+          `;
+          return;
+        }
         container.innerHTML = `
           <div class="catalog-empty-state" style="text-align: center; padding: 44px 24px; color: var(--cream-muted); background: var(--green-card); border-radius: 20px; border: 1px dashed rgba(200,169,106,0.3); margin: 20px 0;">
             <div class="gm-empty-icon-circle">${this.icon('patisserie', 28)}</div>
@@ -1475,9 +1478,7 @@ class GodMarketApp {
                     <p class="section-subtitle">
                       <span>${this.escapeHTML(b.tagline)}</span>
                       <span>·</span>
-                      <span class="gm-inline-label" style="color: var(--primary);">${this.icon('star-filled', 12)} ${b.rating} (${b.reviews})</span>
-                      <span>·</span>
-                      <span class="gm-inline-label">${this.icon('clock', 12)} ${this.escapeHTML(b.deliveryTime)}</span>
+                      <span class="gm-inline-label">${this.icon('clock', 12)} ${this.escapeHTML(b.deliveryTime || 'Demora a confirmar')}</span>
                     </p>
                   </div>
                 </div>
@@ -1940,6 +1941,14 @@ class GodMarketApp {
     // Número de Orden
     const orderIdEl = document.getElementById('ticket-order-id');
     if (orderIdEl) orderIdEl.textContent = '#' + order.orderId;
+    const orderScheduleLabel = document.getElementById('ticket-order-schedule-label');
+    if (orderScheduleLabel) {
+      orderScheduleLabel.textContent = order.deliveryType === 'pickup'
+        ? 'Horario de retiro solicitado:'
+        : 'Horario de entrega solicitado:';
+    }
+    const orderSchedule = document.getElementById('ticket-order-schedule');
+    if (orderSchedule) orderSchedule.textContent = order.formData?.deliveryTime || 'A coordinar con el local';
 
     // Totales y cargo de servicio o bonificación.
     const ticketServiceRow = document.getElementById('ticket-service-fee-row');
@@ -2210,101 +2219,6 @@ class GodMarketApp {
         localStorage.setItem('dulce_orders_history', JSON.stringify(history));
       } catch (e) {}
       this.renderOrdersHistoryList();
-    }
-  }
-
-  getArgentinaTime() {
-    const now = new Date();
-    const options = { timeZone: 'America/Argentina/Buenos_Aires', hour12: false, hour: 'numeric', minute: 'numeric' };
-    const formatter = new Intl.DateTimeFormat('es-AR', options);
-    const parts = formatter.formatToParts(now);
-    const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
-    const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
-    return { hour, minute, totalMinutes: hour * 60 + minute };
-  }
-
-  isStoreOpen() {
-    const { totalMinutes } = this.getArgentinaTime();
-    // Horario de atención: 08:30 (510 min) a 20:00 (1200 min) hora Argentina
-    return totalMinutes >= 510 && totalMinutes < 1200;
-  }
-
-  updateStoreStatusUI() {
-    const dot = document.getElementById('store-status-dot');
-    const info = document.getElementById('store-status-info');
-    const tag = document.getElementById('store-delivery-tag');
-    if (!dot || !info) return;
-
-    const isOpen = this.isStoreOpen();
-    const { hour, minute } = this.getArgentinaTime();
-
-    if (isOpen) {
-      dot.style.background = 'var(--success)';
-      info.innerHTML = '<strong style="color: var(--success);">Abierto ahora</strong> · 08:30 a 20:00 hs';
-      if (tag) {
-        tag.textContent = 'Envíos en el día';
-        tag.style.color = 'var(--primary)';
-      }
-    } else {
-      dot.style.background = 'var(--danger)';
-      const isMorning = hour < 8 || (hour === 8 && minute < 30);
-      const nextOpen = isMorning ? 'Abre hoy 08:30 hs' : 'Abre mañana 08:30 hs';
-      info.innerHTML = `<strong style="color: var(--danger);">Cerrado ahora</strong> · ${nextOpen}`;
-      if (tag) {
-        tag.textContent = 'Pedidos programados';
-        tag.style.color = 'var(--warning)';
-      }
-    }
-  }
-
-  setupCheckoutStoreHours() {
-    const isOpen = this.isStoreOpen();
-    const banner = document.getElementById('checkout-store-closed-banner');
-    const chipNow = document.getElementById('chip-time-now');
-    const chipAfternoon = document.getElementById('chip-time-afternoon');
-    const chipTomorrow = document.getElementById('chip-time-tomorrow');
-    const timeInput = document.getElementById('cust-time');
-    const { hour, minute } = this.getArgentinaTime();
-
-    if (banner) banner.style.display = isOpen ? 'none' : 'block';
-
-    if (chipAfternoon) {
-      chipAfternoon.dataset.time = 'Hoy por la tarde (16:00 a 19:30 hs)';
-      chipAfternoon.innerHTML = `${this.icon('sun', 14)} <span>Hoy por la tarde</span>`;
-    }
-
-    if (isOpen) {
-      if (chipNow) {
-        chipNow.style.display = 'inline-flex';
-        chipNow.classList.add('active');
-      }
-      if (chipAfternoon) chipAfternoon.classList.remove('active');
-      if (chipTomorrow) chipTomorrow.classList.remove('active');
-      if (timeInput && (!timeInput.value || timeInput.value.includes('Mañana') || timeInput.value.includes('desde 08:30'))) {
-        timeInput.value = 'Lo antes posible (Ahora)';
-      }
-    } else {
-      if (chipNow) {
-        chipNow.style.display = 'none';
-        chipNow.classList.remove('active');
-      }
-
-      const isMorning = hour < 8 || (hour === 8 && minute < 30);
-      if (isMorning) {
-        if (chipAfternoon) {
-          chipAfternoon.dataset.time = 'Hoy desde 08:30 hs';
-          chipAfternoon.innerHTML = `${this.icon('sun', 14)} <span>Hoy desde 08:30 hs</span>`;
-          chipAfternoon.classList.add('active');
-        }
-        if (chipTomorrow) chipTomorrow.classList.remove('active');
-        if (timeInput) timeInput.value = 'Hoy desde 08:30 hs';
-      } else {
-        if (chipAfternoon) chipAfternoon.classList.remove('active');
-        if (chipTomorrow) {
-          chipTomorrow.classList.add('active');
-        }
-        if (timeInput) timeInput.value = 'Mañana por la mañana (09:00 a 12:30 hs)';
-      }
     }
   }
 
@@ -2684,7 +2598,6 @@ class GodMarketApp {
       }
       if (modalId === 'checkout-modal') {
         this.updateTransferPaymentOption();
-        this.setupCheckoutStoreHours();
         // Pre-cargar datos del cliente guardados en el teléfono
         try {
           const nameInput = document.getElementById('cust-name');

@@ -10,6 +10,7 @@ class SellerPortalManager {
     this.activeTab = 'products';
     this.googleClientId = '';
     this.gisLoaded = false;
+    this.authConfigError = '';
     this.promoProgram = null;
     this.promoTickerInterval = null;
     this._lastRenderedPromoState = null;
@@ -52,16 +53,20 @@ class SellerPortalManager {
   async loadConfig() {
     try {
       const res = await fetch('/api/config');
-      if (res.ok) {
-        const data = await res.json();
-        this.googleClientId = data.googleClientId || '';
-        this.promoProgram = data.promoProgram || null;
-        const demoButton = document.querySelector('.demo-login-btn');
-        if (demoButton) demoButton.hidden = !data.demoLoginEnabled;
-        this.updateFoundingPromoCallouts();
-      }
+      if (!res.ok) throw new Error(`No se pudo cargar la configuración (${res.status}).`);
+      const data = await res.json();
+      this.googleClientId = data.googleClientId || '';
+      this.authConfigError = this.googleClientId ? '' : 'El acceso con Google no está disponible en este momento.';
+      this.promoProgram = data.promoProgram || null;
+      const demoButton = document.querySelector('.demo-login-btn');
+      if (demoButton) demoButton.hidden = !data.demoLoginEnabled;
+      this.updateFoundingPromoCallouts();
     } catch (err) {
       console.warn('No se pudo conectar al backend para /api/config:', err.message);
+      this.googleClientId = '';
+      this.authConfigError = 'No se pudo conectar con el servicio de acceso. Reintentá en unos segundos.';
+      const demoButton = document.querySelector('.demo-login-btn');
+      if (demoButton) demoButton.hidden = true;
     }
   }
 
@@ -401,7 +406,43 @@ class SellerPortalManager {
           clearInterval(interval);
         }
       }, 300);
-      setTimeout(() => clearInterval(interval), 6000);
+      setTimeout(() => {
+        clearInterval(interval);
+        if (!this.gisLoaded) {
+          this.setAuthFeedback(
+            'No se pudo cargar el acceso de Google. Revisá tu conexión e intentá nuevamente.',
+            true
+          );
+        }
+      }, 6000);
+    }
+  }
+
+  setAuthFeedback(message, canRetry = false) {
+    const feedback = document.getElementById('seller-auth-feedback');
+    const retryButton = document.getElementById('seller-auth-retry-btn');
+    if (feedback) {
+      feedback.textContent = message;
+      feedback.hidden = !message;
+    }
+    if (retryButton) retryButton.hidden = !canRetry;
+  }
+
+  async retryGoogleIdentity() {
+    const retryButton = document.getElementById('seller-auth-retry-btn');
+    if (retryButton) retryButton.disabled = true;
+    this.setAuthFeedback('Volviendo a conectar con Google…');
+
+    try {
+      await this.loadConfig();
+      this.gisLoaded = Boolean(window.google && window.google.accounts && window.google.accounts.id);
+      if (this.gisLoaded) {
+        this.renderGoogleSignInButton();
+      } else {
+        this.initGoogleIdentity();
+      }
+    } finally {
+      if (retryButton) retryButton.disabled = false;
     }
   }
 
@@ -429,8 +470,16 @@ class SellerPortalManager {
 
   renderGoogleSignInButton() {
     const container = document.getElementById('google-signin-btn-container');
-    if (!container || !window.google || !this.gisLoaded || !(this.googleClientId || '').trim()) return;
-    if (!this.configureGis()) return;
+    if (!container) return;
+    if (!(this.googleClientId || '').trim()) {
+      this.setAuthFeedback(this.authConfigError || 'El acceso con Google no está disponible en este momento.', true);
+      return;
+    }
+    if (!window.google || !this.gisLoaded) return;
+    if (!this.configureGis()) {
+      this.setAuthFeedback('No se pudo iniciar el acceso con Google. Intentá nuevamente.', true);
+      return;
+    }
 
     container.innerHTML = '';
     try {
@@ -441,8 +490,10 @@ class SellerPortalManager {
         shape: 'pill',
         width: 280
       });
+      this.setAuthFeedback('');
     } catch (e) {
       console.warn('No se pudo renderizar el botón nativo de Google GIS:', e.message);
+      this.setAuthFeedback('No se pudo mostrar el acceso con Google. Intentá nuevamente.', true);
     }
   }
 
@@ -664,11 +715,15 @@ class SellerPortalManager {
     const avatarEl = document.getElementById('dash-biz-avatar');
     const zoneEl = document.getElementById('dash-biz-zone');
     const phoneEl = document.getElementById('dash-biz-phone');
+    const ratingEl = document.getElementById('stat-business-rating');
+    const ratingLabelEl = document.getElementById('stat-business-rating-label');
 
     if (nameEl) nameEl.textContent = this.currentBusiness.name;
     if (avatarEl) avatarEl.innerHTML = this.avatarIcon(this.currentBusiness.avatar, 24);
     if (zoneEl) zoneEl.innerHTML = `${this.icon('map-pin', 14)} ${window.app.escapeHTML(this.currentBusiness.neighborhood || 'Garín')}`;
     if (phoneEl) phoneEl.innerHTML = `${this.icon('whatsapp', 14)} WhatsApp: ${window.app.escapeHTML(this.currentBusiness.phone || 'Sin configurar')}`;
+    if (ratingEl) ratingEl.textContent = '—';
+    if (ratingLabelEl) ratingLabelEl.textContent = 'Sin reseñas';
 
     this.loadSellerVisitStats();
   }
@@ -981,9 +1036,11 @@ class SellerPortalManager {
     const phoneInput = document.getElementById('dash-coverage-phone');
     const deliveryFeeInput = document.getElementById('dash-coverage-delivery-fee');
     const scheduleInput = document.getElementById('dash-coverage-schedule');
+    const deliveryTimeInput = document.getElementById('dash-coverage-delivery-time');
     if (phoneInput) phoneInput.value = this.currentBusiness.phone || '';
     if (deliveryFeeInput) deliveryFeeInput.value = this.currentBusiness.deliveryFee !== undefined ? this.currentBusiness.deliveryFee : 1500;
-    if (scheduleInput) scheduleInput.value = this.currentBusiness.schedule || '08:30 a 20:00 hs';
+    if (scheduleInput) scheduleInput.value = this.currentBusiness.schedule || '';
+    if (deliveryTimeInput) deliveryTimeInput.value = this.currentBusiness.deliveryTime || '';
 
     this.updateDashboardRadius(this.dashRadius);
     if (!window.L) return;
@@ -1101,7 +1158,8 @@ class SellerPortalManager {
     const deliveryFee = feeRaw !== undefined && feeRaw !== '' && Number.isFinite(Number(feeRaw))
       ? Math.max(0, Number(feeRaw))
       : (this.currentBusiness.deliveryFee !== undefined ? this.currentBusiness.deliveryFee : 1500);
-    const schedule = document.getElementById('dash-coverage-schedule')?.value.trim() || this.currentBusiness.schedule || '08:30 a 20:00 hs';
+    const schedule = document.getElementById('dash-coverage-schedule')?.value.trim() || this.currentBusiness.schedule || '';
+    const deliveryTime = document.getElementById('dash-coverage-delivery-time')?.value.trim() || this.currentBusiness.deliveryTime || '';
     const btn = document.getElementById('btn-save-dash-coverage');
 
     if (btn) {
@@ -1119,7 +1177,8 @@ class SellerPortalManager {
       transferAccountHolder,
       phone: phoneVal,
       deliveryFee,
-      schedule
+      schedule,
+      deliveryTime
     };
 
     try {

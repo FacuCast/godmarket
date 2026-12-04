@@ -721,6 +721,27 @@
   min-height: 44px;
 }
 
+.seller-auth-feedback {
+  margin: 0 0 10px;
+  color: var(--warning);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.seller-auth-retry-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--green-border);
+  border-radius: 10px;
+  background: var(--green-card);
+  color: var(--cream);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .demo-login-btn {
   background: rgba(255, 255, 255, 0.08);
   border: 1px dashed rgba(212, 175, 55, 0.4);

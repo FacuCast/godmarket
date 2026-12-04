@@ -448,9 +448,13 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       return res.status(400).json({ error: 'El número de WhatsApp debe contener entre 8 y 20 dígitos.' });
     }
 
-    const parsedDeliveryFee = deliveryFee === undefined || deliveryFee === ''
-      ? 1500
-      : Number(deliveryFee);
+    if (typeof schedule !== 'string' || !schedule.trim() ||
+        typeof deliveryTime !== 'string' || !deliveryTime.trim() ||
+        deliveryFee === undefined || deliveryFee === null || String(deliveryFee).trim() === '') {
+      return res.status(400).json({ error: 'Completá el horario, la demora estimada y el costo base de envío.' });
+    }
+
+    const parsedDeliveryFee = Number(deliveryFee);
     const lat = req.body.lat === undefined ? -34.42157 : Number(req.body.lat);
     const lng = req.body.lng === undefined ? -58.73665 : Number(req.body.lng);
     const deliveryRadiusKm = req.body.deliveryRadiusKm === undefined ? 5 : Number(req.body.deliveryRadiusKm);
@@ -477,8 +481,12 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
     const cleanTagline = sanitizeInput(tagline || 'Pastelería & Cafetería Artesanal', 120);
     const cleanNeighborhood = sanitizeInput(neighborhood || 'Garín', 80);
     const cleanAddress = sanitizeInput(address || 'Garín', 120);
-    const cleanSchedule = sanitizeInput(schedule || '08:30 - 20:00 hs', 60);
+    const cleanSchedule = sanitizeInput(schedule, 60);
     const cleanDesc = sanitizeInput(description || 'Elaboración artesanal con los mejores ingredientes.', 500);
+    const cleanDeliveryTime = sanitizeInput(deliveryTime, 40);
+    if (!cleanSchedule || !cleanDeliveryTime) {
+      return res.status(400).json({ error: 'El horario y la demora estimada deben contener texto válido.' });
+    }
 
     const promoSettings = db.getPromoSettings();
     const remainingPromoSlots = db.getRemainingPromoSlots();
@@ -491,13 +499,13 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       name: cleanBizName,
       tagline: cleanTagline,
       neighborhood: cleanNeighborhood,
-      rating: 5.0,
-      reviews: 1,
-      deliveryTime: sanitizeInput(deliveryTime || '30-45 min', 40),
+      rating: 0,
+      reviews: 0,
+      deliveryTime: cleanDeliveryTime,
       deliveryFee: parsedDeliveryFee,
       freeShippingFrom: 45000,
-      shippingType: 'Envío propio del vendedor',
-      shippingNote: 'Cadete exclusivo del local con packaging térmico',
+      shippingType: 'Coordinado por el local',
+      shippingNote: 'El local coordina la entrega.',
       distance: '1.0 km',
       isOpen: true,
       schedule: cleanSchedule,

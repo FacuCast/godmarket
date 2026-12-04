@@ -10,6 +10,15 @@
   --shadow-float: 0 10px 28px rgba(4, 12, 9, 0.30);
 }
 
+[hidden] {
+  display: none !important;
+}
+
+:where(button, a, input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 3px;
+}
+
 .app-container {
   box-shadow: none;
 }
@@ -65,6 +74,14 @@
 .story-ring,
 .story-avatar-inner {
   border-radius: 12px !important;
+}
+
+.story-bubble {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
 }
 
 .story-ring {

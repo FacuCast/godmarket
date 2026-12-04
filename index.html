@@ -31,9 +31,9 @@
   <meta property="og:title" content="GOD MARKET | Cafeterías en Garín y alrededores">
   <meta property="og:description"
     content="Encontrá cafeterías, pastelerías y desayunos en Garín y alrededores. Consultá envío y retiro directamente en cada local.">
-  <meta property="og:image" content="https://somosgodmarket.com/assets/images/og_banner.svg">
-  <meta property="og:image:secure_url" content="https://somosgodmarket.com/assets/images/og_banner.svg">
-  <meta property="og:image:type" content="image/svg+xml">
+  <meta property="og:image" content="https://somosgodmarket.com/assets/images/og_banner.png">
+  <meta property="og:image:secure_url" content="https://somosgodmarket.com/assets/images/og_banner.png">
+  <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="GOD MARKET - Cafeterías y pastelerías de Garín">
@@ -44,18 +44,17 @@
   <meta name="twitter:title" content="GOD MARKET | Cafeterías en Garín y alrededores">
   <meta name="twitter:description"
     content="Encontrá cafeterías, pastelerías y desayunos en Garín y alrededores. Consultá envío y retiro directamente en cada local.">
-  <meta name="twitter:image" content="https://somosgodmarket.com/assets/images/og_banner.svg">
+  <meta name="twitter:image" content="https://somosgodmarket.com/assets/images/og_banner.png">
 
   <!-- PWA & Mobile Web App Meta -->
-  <link rel="manifest" href="manifest.json?v=8">
-  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg?v=8">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=8">
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png?v=8">
+  <link rel="manifest" href="manifest.json?v=9">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=9">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/icons/icon-512.png?v=9">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="GOD MARKET">
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=8">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=9">
 
   <!-- Leaflet Maps CSS -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -107,8 +106,8 @@
         "@id": "https://somosgodmarket.com/#organization",
         "name": "GOD MARKET",
         "url": "https://somosgodmarket.com/",
-        "logo": "https://somosgodmarket.com/assets/icons/icon.svg",
-        "image": "https://somosgodmarket.com/assets/images/og_banner.svg",
+        "logo": "https://somosgodmarket.com/assets/images/godmarket-logo.png",
+        "image": "https://somosgodmarket.com/assets/images/og_banner.png",
         "telephone": "+5491156192616",
         "priceRange": "$$",
         "servesCuisine": ["Cafetería de Especialidad", "Pastelería", "Desayunos Gourmet", "Brunch", "Healthy Food"],
@@ -150,7 +149,7 @@
         <span class="gm-splash-ring gm-splash-ring-inner"></span>
         <span class="gm-splash-orbit"><span class="gm-splash-orbit-spark"></span></span>
         <div class="gm-splash-logo-frame">
-          <img src="assets/icons/icon.svg?v=8" alt="GOD MARKET" class="gm-splash-logo-img">
+          <img src="assets/images/godmarket-logo.png?v=9" alt="GOD MARKET" class="gm-splash-logo-img">
           <span class="gm-logo-shimmer"></span>
         </div>
       </div>
@@ -236,6 +235,10 @@
 
       <!-- Botón Oficial de Google Identity Services -->
       <div id="google-signin-btn-container" class="google-btn-wrapper"></div>
+      <p id="seller-auth-feedback" class="seller-auth-feedback" role="status" aria-live="polite" hidden></p>
+      <button type="button" id="seller-auth-retry-btn" class="seller-auth-retry-btn" onclick="window.sellerPortal.retryGoogleIdentity()" hidden>
+        Reintentar acceso
+      </button>
 
       <!-- Acceso Rápido / Demo para pruebas inmediatas -->
       <button type="button" class="demo-login-btn" hidden onclick="window.sellerPortal.handleDemoLogin()">
@@ -353,16 +356,16 @@
 
         <div class="form-row-3col">
           <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-schedule">Horario</label>
-            <input type="text" id="onboard-schedule" class="onboarding-input" value="08:30 - 20:00 hs">
+            <label class="onboarding-label" for="onboard-schedule">Horario de atención *</label>
+            <input type="text" id="onboard-schedule" class="onboarding-input" placeholder="Ej: Lun a sáb · 9 a 18 hs" required>
           </div>
           <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-delivery-fee">Envío Base ($)</label>
-            <input type="number" id="onboard-delivery-fee" class="onboarding-input" value="1500">
+            <label class="onboarding-label" for="onboard-delivery-fee">Costo base de envío ($) *</label>
+            <input type="number" id="onboard-delivery-fee" class="onboarding-input" min="0" max="100000" step="100" placeholder="Ej: 1500 (o 0 si es sin cargo)" required>
           </div>
           <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-delivery-time">Tiempo</label>
-            <input type="text" id="onboard-delivery-time" class="onboarding-input" value="30-45 min">
+            <label class="onboarding-label" for="onboard-delivery-time">Demora estimada de entrega *</label>
+            <input type="text" id="onboard-delivery-time" class="onboarding-input" maxlength="40" placeholder="Ej: 40-60 min" required>
           </div>
         </div>
 
@@ -417,7 +420,7 @@
     <header class="seller-topbar">
       <div class="seller-topbar-brand">
         <div class="brand-godmarket" style="cursor: default;">
-          <img src="assets/icons/icon-192.png?v=8" alt="GOD MARKET" class="brand-emblem-img" style="width: 30px; height: 30px;">
+          <img src="assets/icons/icon-192.png?v=9" alt="GOD MARKET" class="brand-emblem-img" style="width: 30px; height: 30px;">
           <div class="brand-text-col">
             <span class="brand-god" style="font-size: 1.15rem;">GOD</span>
             <span class="brand-market" style="font-size: 0.46rem;">MARKET</span>
@@ -474,8 +477,8 @@
             <div class="seller-stat-lbl">Visitas</div>
           </div>
           <div class="seller-stat-item">
-            <div class="seller-stat-val gm-inline-label" style="justify-content: center;">5.0 <span data-gm-icon="star-filled" data-gm-size="14"></span></div>
-            <div class="seller-stat-lbl">Calificación</div>
+            <div id="stat-business-rating" class="seller-stat-val gm-inline-label" style="justify-content: center;">—</div>
+            <div id="stat-business-rating-label" class="seller-stat-lbl">Sin reseñas</div>
           </div>
         </div>
       </div>
@@ -589,9 +592,15 @@
             </div>
           </div>
 
-          <div style="margin-bottom: 16px;">
-            <label class="onboarding-label" for="dash-coverage-schedule">Horario de Atención</label>
-            <input type="text" id="dash-coverage-schedule" class="onboarding-input" maxlength="80" placeholder="Ej: Lun a Dom · 08:30 a 20:00 hs">
+          <div class="form-row-2col" style="margin-bottom: 16px;">
+            <div>
+              <label class="onboarding-label" for="dash-coverage-schedule">Horario de Atención</label>
+              <input type="text" id="dash-coverage-schedule" class="onboarding-input" maxlength="80" placeholder="Ej: Lun a sáb · 9 a 18 hs">
+            </div>
+            <div>
+              <label class="onboarding-label" for="dash-coverage-delivery-time">Demora estimada de entrega</label>
+              <input type="text" id="dash-coverage-delivery-time" class="onboarding-input" maxlength="40" placeholder="Ej: 40-60 min">
+            </div>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -694,7 +703,7 @@
 
       <!-- Brand Logo: GOD MARKET -->
       <div class="brand-godmarket" onclick="window.app.goHome()" style="cursor: pointer;" title="GOD MARKET - Inicio">
-        <img src="assets/icons/icon-192.png?v=8" alt="GOD MARKET" class="brand-emblem-img">
+        <img src="assets/icons/icon-192.png?v=9" alt="GOD MARKET" class="brand-emblem-img">
         <div class="brand-text-col">
           <span class="brand-god">GOD</span>
           <span class="brand-market">MARKET</span>
@@ -713,7 +722,7 @@
 
       <!-- Desktop Actions: Location, Orders & Seller Portal -->
       <div class="desktop-header-actions">
-        <div class="desktop-location-pill" onclick="window.app.openAddressModal()" title="Cambiar dirección de entrega">
+        <div class="desktop-location-pill" role="button" tabindex="0" onclick="window.app.openAddressModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.app.openAddressModal();}" title="Cambiar dirección de entrega">
           <span data-gm-icon="map-pin" data-gm-size="15"></span>
           <span id="desktop-delivery-address">Seleccionar ubicación</span>
         </div>
@@ -738,7 +747,7 @@
     </header>
 
     <!-- Mobile Quick Location Strip (Visible below 1024px) -->
-    <div class="mobile-location-strip" onclick="window.app.openAddressModal()" role="button" tabindex="0">
+    <div class="mobile-location-strip" onclick="window.app.openAddressModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.app.openAddressModal();}" role="button" tabindex="0">
       <div class="mobile-loc-left">
         <span data-gm-icon="map-pin" data-gm-size="16"></span>
         <div class="mobile-loc-text">
@@ -757,7 +766,7 @@
       <div class="side-drawer">
         <div class="side-drawer-header">
           <div class="brand-godmarket" onclick="window.app.goHome(); window.app.toggleSideMenu();" style="cursor: pointer;">
-            <img src="assets/icons/icon-192.png?v=8" alt="GOD MARKET" class="brand-emblem-img" style="width: 36px; height: 36px;">
+            <img src="assets/icons/icon-192.png?v=9" alt="GOD MARKET" class="brand-emblem-img" style="width: 36px; height: 36px;">
             <div class="brand-text-col">
               <span class="brand-god">GOD</span>
               <span class="brand-market">MARKET</span>
@@ -767,7 +776,7 @@
         </div>
 
         <!-- Address in Drawer -->
-        <div class="side-drawer-location" onclick="window.app.openAddressModal(); window.app.toggleSideMenu();">
+        <div class="side-drawer-location" role="button" tabindex="0" onclick="window.app.openAddressModal(); window.app.toggleSideMenu();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <span class="location-pin-icon" data-gm-icon="map-pin" data-gm-size="18"></span>
           <div class="side-drawer-loc-text">
             <span class="side-drawer-loc-sub">Dirección de entrega</span>
@@ -1012,7 +1021,7 @@
     </footer>
 
     <!-- Floating Sticky Cart Bar -->
-    <div id="floating-cart-bar" class="floating-cart-bar" style="display: none;" onclick="window.app.openModal('cart-drawer-modal')">
+    <div id="floating-cart-bar" class="floating-cart-bar" style="display: none;" role="button" tabindex="0" onclick="window.app.openModal('cart-drawer-modal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.app.openModal('cart-drawer-modal');}">
       <div class="cart-bar-left">
         <div id="cart-floating-count" class="cart-badge-circle">0</div>
         <div class="cart-bar-info">
@@ -1029,12 +1038,12 @@
     <!-- PWA Install Banner (Floating on mobile) -->
     <div id="pwa-install-pill" class="pwa-install-pill" style="display: none;">
       <div class="pwa-logo-medallion">
-        <img src="assets/icons/icon.svg?v=8" alt="GOD MARKET" class="pwa-logo-img">
+        <img src="assets/images/godmarket-logo.png?v=9" alt="GOD MARKET" class="pwa-logo-img">
         <span class="gm-logo-shimmer"></span>
       </div>
       <div class="pwa-pill-body">
         <strong>Instalar GOD MARKET</strong>
-        <span>Acceso directo y pedidos más rápidos</span>
+        <span>Acceso directo a la tienda en tu pantalla de inicio</span>
       </div>
       <div class="pwa-pill-buttons">
         <button type="button" class="btn-pwa-install-action" onclick="window.app.installPWA()">
@@ -1086,16 +1095,16 @@
       </div>
 
       <div class="profile-options-list">
-        <div class="profile-option-card highlight-pwa" onclick="window.app.closeModal('profile-modal'); window.app.installPWA();">
+        <div class="profile-option-card highlight-pwa" role="button" tabindex="0" onclick="window.app.closeModal('profile-modal'); window.app.installPWA();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <span class="profile-opt-icon" data-gm-icon="smartphone" data-gm-size="19"></span>
           <div class="profile-opt-info">
             <strong>Instalar GOD MARKET en tu celular</strong>
-            <span>Acceso directo como app sin ocupar memoria</span>
+            <span>Acceso directo a la tienda desde tu pantalla de inicio</span>
           </div>
           <span class="profile-opt-arrow" data-gm-icon="download" data-gm-size="16"></span>
         </div>
 
-        <div class="profile-option-card" onclick="window.app.closeModal('profile-modal'); window.app.openOrdersHistoryModal();">
+        <div class="profile-option-card" role="button" tabindex="0" onclick="window.app.closeModal('profile-modal'); window.app.openOrdersHistoryModal();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <span class="profile-opt-icon" data-gm-icon="package" data-gm-size="19"></span>
           <div class="profile-opt-info">
             <strong>Mis pedidos realizados</strong>
@@ -1104,7 +1113,7 @@
           <span class="profile-opt-arrow" data-gm-icon="chevron-right" data-gm-size="16"></span>
         </div>
 
-        <div class="profile-option-card" onclick="window.app.closeModal('profile-modal'); window.app.openAddressModal();">
+        <div class="profile-option-card" role="button" tabindex="0" onclick="window.app.closeModal('profile-modal'); window.app.openAddressModal();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <span class="profile-opt-icon" data-gm-icon="map-pin" data-gm-size="19"></span>
           <div class="profile-opt-info">
             <strong>Dirección de entrega</strong>
@@ -1113,7 +1122,7 @@
           <span class="profile-opt-arrow" data-gm-icon="chevron-right" data-gm-size="16"></span>
         </div>
 
-        <div class="profile-option-card" onclick="window.app.closeModal('profile-modal'); window.app.openFavorites();">
+        <div class="profile-option-card" role="button" tabindex="0" onclick="window.app.closeModal('profile-modal'); window.app.openFavorites();" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <span class="profile-opt-icon" data-gm-icon="bookmark" data-gm-size="19"></span>
           <div class="profile-opt-info">
             <strong>Mis delicias favoritas</strong>
@@ -1122,7 +1131,7 @@
           <span class="profile-opt-arrow" data-gm-icon="chevron-right" data-gm-size="16"></span>
         </div>
 
-        <div class="profile-option-card" onclick="window.app.closeModal('profile-modal'); window.sellerPortal.chooseRole('vendedor');">
+        <div class="profile-option-card" role="button" tabindex="0" onclick="window.app.closeModal('profile-modal'); window.sellerPortal.chooseRole('vendedor');" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
           <span class="profile-opt-icon" data-gm-icon="store" data-gm-size="19"></span>
           <div class="profile-opt-info">
             <strong>Portal negocios y cafeterías</strong>
@@ -1311,7 +1320,7 @@
         <div class="gm-inline-label"
           style="font-size: 0.75rem; color: var(--success); font-weight: 600; justify-content: center; width: 100%; margin: 10px 0 6px;">
           <span data-gm-icon="delivery" data-gm-size="14"></span>
-          <span>Envío sin cargo por local superando $45.000</span>
+          <span>El envío puede bonificarse según las condiciones de cada local.</span>
         </div>
 
         <button id="btn-proceed-checkout" class="btn-primary" style="margin-top: 8px;">
@@ -1424,32 +1433,30 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="cust-time">Fecha y horario preferido de entrega *</label>
+          <label class="form-label" for="cust-time">Fecha y horario preferido *</label>
           
-          <!-- Aviso si el local está cerrado -->
-          <div id="checkout-store-closed-banner" style="display: none;">
-            <strong>Local cerrado en este momento</strong> (horario de atención: 08:30 a 20:00 hs Argentina).<br>
-            Tu pedido quedará agendado para la próxima franja horaria o la fecha que elijas.
+          <div id="checkout-availability-note">
+            El local confirmará disponibilidad y horario al recibir tu pedido.
           </div>
 
           <!-- Botones de selección rápida -->
           <div class="time-quick-chips">
-            <button type="button" class="time-chip active" id="chip-time-now" data-time="Lo antes posible (Ahora)" onclick="window.app.selectQuickTime(this)">
+            <button type="button" class="time-chip active" id="chip-time-now" data-time="Lo antes posible" onclick="window.app.selectQuickTime(this)">
               <span data-gm-icon="clock" data-gm-size="14"></span>
-              <span>Ahora (40–60 min)</span>
+              <span>Lo antes posible</span>
             </button>
-            <button type="button" class="time-chip" id="chip-time-afternoon" data-time="Hoy por la tarde (16:00 a 19:30 hs)" onclick="window.app.selectQuickTime(this)">
+            <button type="button" class="time-chip" id="chip-time-afternoon" data-time="Hoy por la tarde" onclick="window.app.selectQuickTime(this)">
               <span data-gm-icon="sun" data-gm-size="14"></span>
               <span>Hoy por la tarde</span>
             </button>
-            <button type="button" class="time-chip" id="chip-time-tomorrow" data-time="Mañana por la mañana (09:00 a 12:30 hs)" onclick="window.app.selectQuickTime(this)">
+            <button type="button" class="time-chip" id="chip-time-tomorrow" data-time="Mañana" onclick="window.app.selectQuickTime(this)">
               <span data-gm-icon="calendar" data-gm-size="14"></span>
               <span>Mañana</span>
             </button>
           </div>
 
-          <input type="text" id="cust-time" class="form-control" placeholder="Ej: Hoy 16:30 hs / Mañana 9:00 hs" value="Lo antes posible (Ahora)" required>
-          <span class="invalid-feedback">Indicá la fecha y franja horaria preferida para recibir tu pedido.</span>
+          <input type="text" id="cust-time" class="form-control" placeholder="Ej: Hoy 16:30 hs / Mañana 9:00 hs" value="Lo antes posible" required>
+          <span class="invalid-feedback">Indicá cuándo preferís recibir o retirar el pedido.</span>
         </div>
 
         <!-- Payment Method Selection -->
@@ -1566,7 +1573,7 @@
 
         <h3 class="font-serif" style="font-size: 1.5rem; margin-bottom: 4px;">Registramos tu orden</h3>
         <p style="font-size: 0.84rem; color: var(--cream-muted); margin-bottom: 14px;">
-          Tu pedido ya ingresó al sistema y estamos preparando todo.
+          El pedido quedó registrado. El local todavía tiene que confirmar la disponibilidad y el horario.
         </p>
 
         <!-- Número de Orden Destacado -->
@@ -1717,8 +1724,8 @@
         <div
           style="display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.8rem; color: var(--cream-muted); margin: 8px 0 12px;">
           <span data-gm-icon="delivery" data-gm-size="15" style="color: var(--primary);"></span>
-          <span>Tiempo estimado de entrega:</span>
-          <strong style="color: var(--cream);">40 a 60 min</strong>
+          <span id="ticket-order-schedule-label">Horario de entrega solicitado:</span>
+          <strong id="ticket-order-schedule" style="color: var(--cream);">A coordinar con el local</strong>
         </div>
 
         <div class="ticket-contact-footer">
@@ -1752,7 +1759,7 @@
         <h3 class="font-serif" style="font-size: 1.35rem; margin: 0;">Mis pedidos realizados</h3>
       </div>
       <p style="font-size: 0.8rem; color: var(--cream-muted); margin-bottom: 14px; line-height: 1.45;">
-        Tus pedidos quedan guardados en este dispositivo para ver el estado en vivo, reabrir el comprobante o escribir por WhatsApp.
+        Consultá el estado de tus pedidos, recuperá los comprobantes y retomá el contacto por WhatsApp desde este dispositivo.
       </p>
 
       <div id="orders-history-list" class="orders-history-list">
@@ -1781,8 +1788,8 @@
       </div>
 
       <div style="background: rgba(217,155,82,0.08); border: 1px solid rgba(217,155,82,0.25); border-radius: 14px; padding: 14px 16px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 0.8rem; color: var(--cream-muted);">
-        <div class="gm-inline-label"><span data-gm-icon="whatsapp" data-gm-size="15" style="color: var(--success);"></span><span>Al confirmar, <strong style="color: var(--cream);">GOD MARKET te contactará por WhatsApp</strong> para revisar tu caso.</span></div>
-        <div class="gm-inline-label"><span data-gm-icon="check-circle" data-gm-size="15" style="color: var(--success);"></span><span>Si corresponde, gestionaremos el reembolso con el local.</span></div>
+        <div class="gm-inline-label"><span data-gm-icon="whatsapp" data-gm-size="15" style="color: var(--success);"></span><span>Al continuar, se abrirá WhatsApp para enviar tu caso al equipo de <strong style="color: var(--cream);">GOD MARKET</strong>.</span></div>
+        <div class="gm-inline-label"><span data-gm-icon="check-circle" data-gm-size="15" style="color: var(--success);"></span><span>El equipo revisará tu caso y te orientará sobre las opciones disponibles.</span></div>
         <div class="gm-inline-label"><span data-gm-icon="receipt" data-gm-size="15" style="color: var(--primary);"></span><span>Se generará un número de caso para seguimiento.</span></div>
       </div>
 
@@ -2352,7 +2359,7 @@
         <div class="ios-install-logo-showcase">
           <span class="gm-splash-ring gm-splash-ring-inner"></span>
           <div class="pwa-logo-medallion pwa-logo-medallion-lg">
-            <img src="assets/icons/icon.svg?v=8" alt="GOD MARKET" class="pwa-logo-img">
+            <img src="assets/images/godmarket-logo.png?v=9" alt="GOD MARKET" class="pwa-logo-img">
             <span class="gm-logo-shimmer"></span>
           </div>
         </div>

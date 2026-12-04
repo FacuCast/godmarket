@@ -1764,8 +1764,8 @@ img {
   color: #5A9B76 !important;
 }
 
-/* ── 7. Store Closed Notice Banner ── */
-#checkout-store-closed-banner {
+/* ── 7. Checkout Availability Note ── */
+#checkout-availability-note {
   background: rgba(201, 168, 76, 0.12) !important;
   border: 1px solid rgba(201, 168, 76, 0.4) !important;
   color: #F5D77F !important;
