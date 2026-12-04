@@ -18,15 +18,15 @@ class SellerPortalManager {
     this.onboardMap = null;
     this.onboardMarker = null;
     this.onboardCircle = null;
-    this.onboardLat = -34.5885;
-    this.onboardLng = -58.4285;
+    this.onboardLat = -34.42157;
+    this.onboardLng = -58.73665;
     this.onboardRadius = 5.0;
 
     this.dashMap = null;
     this.dashMarker = null;
     this.dashCircle = null;
-    this.dashLat = -34.5885;
-    this.dashLng = -58.4285;
+    this.dashLat = -34.42157;
+    this.dashLng = -58.73665;
     this.dashRadius = 5.0;
 
     document.addEventListener('DOMContentLoaded', () => this.init());
@@ -545,8 +545,8 @@ class SellerPortalManager {
       return;
     }
 
-    const lat = this.onboardLat || parseFloat(document.getElementById('onboard-lat')?.value) || -34.5885;
-    const lng = this.onboardLng || parseFloat(document.getElementById('onboard-lng')?.value) || -58.4285;
+    const lat = this.onboardLat || parseFloat(document.getElementById('onboard-lat')?.value) || -34.42157;
+    const lng = this.onboardLng || parseFloat(document.getElementById('onboard-lng')?.value) || -58.73665;
     const deliveryRadiusKm = this.onboardRadius || parseFloat(document.getElementById('onboard-radius')?.value) || 5.0;
 
     const payload = {
@@ -667,7 +667,7 @@ class SellerPortalManager {
 
     if (nameEl) nameEl.textContent = this.currentBusiness.name;
     if (avatarEl) avatarEl.innerHTML = this.avatarIcon(this.currentBusiness.avatar, 24);
-    if (zoneEl) zoneEl.innerHTML = `${this.icon('map-pin', 14)} ${window.app.escapeHTML(this.currentBusiness.neighborhood || 'Buenos Aires')}`;
+    if (zoneEl) zoneEl.innerHTML = `${this.icon('map-pin', 14)} ${window.app.escapeHTML(this.currentBusiness.neighborhood || 'Garín')}`;
     if (phoneEl) phoneEl.innerHTML = `${this.icon('whatsapp', 14)} WhatsApp: ${window.app.escapeHTML(this.currentBusiness.phone || 'Sin configurar')}`;
 
     this.loadSellerVisitStats();
@@ -798,7 +798,7 @@ class SellerPortalManager {
 
           <div style="font-size: 0.85rem; color: #E5EBE7; background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px;">
             <strong>Cliente:</strong> ${window.app.escapeHTML(o.customerName || 'Cliente')} (${window.app.escapeHTML(o.customerPhone || 'Sin tel')})<br>
-            <strong>Entrega:</strong> ${window.app.escapeHTML(o.deliveryType || 'delivery')} — ${window.app.escapeHTML(o.customerAddress || o.address || 'Buenos Aires')}<br>
+            <strong>Entrega:</strong> ${window.app.escapeHTML(o.deliveryType || 'delivery')} — ${window.app.escapeHTML(o.customerAddress || o.address || 'Garín')}<br>
             ${o.deliveryTime ? `<strong>Horario solicitado:</strong> ${window.app.escapeHTML(o.deliveryTime)}<br>` : ''}
             ${o.comments ? `<strong>Indicaciones:</strong> ${window.app.escapeHTML(o.comments)}<br>` : ''}
             <strong>Productos:</strong>${itemsMarkup || ' Sin detalle'}<br>
@@ -966,8 +966,8 @@ class SellerPortalManager {
     const mapContainer = document.getElementById('dash-radius-map');
     if (!mapContainer || !this.currentBusiness) return;
 
-    this.dashLat = this.currentBusiness.lat !== undefined ? this.currentBusiness.lat : -34.5885;
-    this.dashLng = this.currentBusiness.lng !== undefined ? this.currentBusiness.lng : -58.4285;
+    this.dashLat = this.currentBusiness.lat !== undefined ? this.currentBusiness.lat : -34.42157;
+    this.dashLng = this.currentBusiness.lng !== undefined ? this.currentBusiness.lng : -58.73665;
     this.dashRadius = this.currentBusiness.deliveryRadiusKm !== undefined ? this.currentBusiness.deliveryRadiusKm : 5.0;
 
     const addrInput = document.getElementById('dash-coverage-address');
@@ -1456,7 +1456,7 @@ class SellerPortalManager {
                   <span style="display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:rgba(200,169,106,0.1);color:var(--primary);">${this.avatarIcon(b.avatar, 18)}</span>
                   <div>
                     <strong style="color:var(--text-main);font-size:0.95rem;">${window.app.escapeHTML(b.name)}</strong>
-                    <div style="font-size:0.78rem;color:var(--text-muted);">${window.app.escapeHTML(b.neighborhood || 'CABA')} · ${b.productsCount || 0} productos · ${b.ordersCount || 0} pedidos</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);">${window.app.escapeHTML(b.neighborhood || 'Garín')} · ${b.productsCount || 0} productos · ${b.ordersCount || 0} pedidos</div>
                   </div>
                 </div>
                 ${badgeHtml}

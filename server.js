@@ -451,8 +451,8 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
     const parsedDeliveryFee = deliveryFee === undefined || deliveryFee === ''
       ? 1500
       : Number(deliveryFee);
-    const lat = req.body.lat === undefined ? -34.5885 : Number(req.body.lat);
-    const lng = req.body.lng === undefined ? -58.4285 : Number(req.body.lng);
+    const lat = req.body.lat === undefined ? -34.42157 : Number(req.body.lat);
+    const lng = req.body.lng === undefined ? -58.73665 : Number(req.body.lng);
     const deliveryRadiusKm = req.body.deliveryRadiusKm === undefined ? 5 : Number(req.body.deliveryRadiusKm);
     if (!Number.isFinite(parsedDeliveryFee) || parsedDeliveryFee < 0 ||
         !Number.isFinite(lat) || lat < -90 || lat > 90 ||
@@ -475,8 +475,8 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       return res.status(400).json({ error: 'El nombre del negocio debe tener al menos 2 caracteres válidos.' });
     }
     const cleanTagline = sanitizeInput(tagline || 'Pastelería & Cafetería Artesanal', 120);
-    const cleanNeighborhood = sanitizeInput(neighborhood || 'Buenos Aires', 80);
-    const cleanAddress = sanitizeInput(address || 'Buenos Aires', 120);
+    const cleanNeighborhood = sanitizeInput(neighborhood || 'Garín', 80);
+    const cleanAddress = sanitizeInput(address || 'Garín', 120);
     const cleanSchedule = sanitizeInput(schedule || '08:30 - 20:00 hs', 60);
     const cleanDesc = sanitizeInput(description || 'Elaboración artesanal con los mejores ingredientes.', 500);
 

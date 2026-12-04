@@ -35,11 +35,14 @@ class GodMarketApp {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+          if (parsed.lat === -34.5885 && parsed.lng === -58.4285) {
+            return { lat: -34.42157, lng: -58.73665 };
+          }
           return parsed;
         }
       }
     } catch (e) {}
-    return { lat: -34.5885, lng: -58.4285 }; // Coordenadas de referencia
+    return { lat: -34.42157, lng: -58.73665 };
   }
 
   saveUserCoords(coords) {
@@ -319,13 +322,13 @@ class GodMarketApp {
     if (isStandalone || (isMobileViewport && !alreadyShown)) {
       try { sessionStorage.setItem('godmarket_splash_shown', '1'); } catch (e) {}
       this.playAppLaunchAnimation({
-        subtitle: isStandalone ? 'Bienvenido a GOD MARKET' : 'Buenos Aires · Café y Pastelería',
+        subtitle: isStandalone ? 'Bienvenido a GOD MARKET' : 'Garín y alrededores · Café y Pastelería',
         duration: isStandalone ? 1650 : 1400
       });
     }
   }
 
-  playAppLaunchAnimation({ subtitle = 'Buenos Aires · Café y Pastelería', duration = 1550 } = {}) {
+  playAppLaunchAnimation({ subtitle = 'Garín y alrededores · Café y Pastelería', duration = 1550 } = {}) {
     const splash = document.getElementById('gm-app-splash');
     if (!splash) return;
 
@@ -582,8 +585,8 @@ class GodMarketApp {
           window.cartManager.items.forEach(item => {
             const b = window.productManager.getBusinessById(item.product.businessId);
             if (b) {
-              const bLat = b.lat !== undefined ? b.lat : -34.5885;
-              const bLng = b.lng !== undefined ? b.lng : -58.4285;
+              const bLat = b.lat !== undefined ? b.lat : -34.42157;
+              const bLng = b.lng !== undefined ? b.lng : -58.73665;
               const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
               const maxRadius = b.deliveryRadiusKm || 5.0;
               if (dist > maxRadius) {
@@ -829,7 +832,7 @@ class GodMarketApp {
     if (lat !== null && lng !== null) {
       this.saveUserCoords({ lat, lng });
     } else if (neighborhood && neighborhood.length >= 3) {
-      fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(neighborhood + ', Buenos Aires, Argentina')}&limit=1`, {
+      fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(neighborhood + ', Partido de Escobar, Buenos Aires, Argentina')}&limit=1`, {
         headers: { 'Accept-Language': 'es' }
       })
         .then(r => r.ok ? r.json() : [])
@@ -1124,13 +1127,13 @@ class GodMarketApp {
       container.innerHTML = `
         <div class="marketplace-empty-state" style="grid-column: 1 / -1; text-align: center; padding: 44px 24px; color: var(--cream-muted); background: var(--green-card); border-radius: 20px; border: 1px dashed rgba(200,169,106,0.3); margin: 12px 0;">
           <div class="gm-empty-icon-circle">${this.icon('store', 28)}</div>
-          <h3 style="color: var(--cream); font-size: 1.35rem; margin-bottom: 8px;">Marketplace listo para inaugurar</h3>
+          <h3 style="color: var(--cream); font-size: 1.35rem; margin-bottom: 8px;">Todavía no hay locales publicados</h3>
           <p style="font-size: 0.88rem; max-width: 480px; margin: 0 auto 18px auto; line-height: 1.55; color: var(--cream-muted);">
-            Sé el primer comercio en formar parte de GOD MARKET. Registrá tu pastelería o cafetería, definí tu radio de entrega en el mapa y empezá a recibir pedidos.
+            Si tenés una cafetería o pastelería, podés sumarla para que aparezca acá.
           </p>
           <button class="btn-primary" onclick="window.sellerPortal.chooseRole('vendedor')" style="width: auto; padding: 11px 26px; font-size: 0.9rem; margin: 0 auto;">
             ${this.icon('store', 16)}
-            <span>Registrar mi local</span>
+            <span>Sumar mi local</span>
           </button>
         </div>
       `;
@@ -1145,7 +1148,7 @@ class GodMarketApp {
           <div class="gm-empty-icon-circle">${this.icon('delivery', 26)}</div>
           <h4 style="color: var(--cream); font-size: 1.08rem; margin-bottom: 6px;">No hay cafeterías disponibles en tu radio de entrega</h4>
           <p style="font-size: 0.84rem; max-width: 380px; margin: 0 auto 16px auto; line-height: 1.45;">
-            Actualmente ningún local con este filtro llega a tu dirección (${this.escapeHTML(this.currentAddress || 'Buenos Aires')}). Podés desactivar el filtro de cobertura o cambiar tu barrio.
+            Actualmente ningún local con este filtro llega a tu dirección (${this.escapeHTML(this.currentAddress || 'Garín y alrededores')}). Podés desactivar el filtro de cobertura o cambiar tu ubicación.
           </p>
           <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
             <button class="btn-primary" onclick="window.app.setOnlyInRange(false); window.app.setFilter('all');" style="width: auto; padding: 9px 18px; font-size: 0.82rem;">
@@ -1186,7 +1189,7 @@ class GodMarketApp {
             <div class="cafeteria-card-meta">
               <span class="star-gold">${this.icon('star-filled', 13)} ${b.rating}</span>
               <span>·</span>
-              <span>${this.escapeHTML(distLabel || b.neighborhood || 'CABA')}</span>
+              <span>${this.escapeHTML(distLabel || b.neighborhood || 'Garín')}</span>
               <span>·</span>
               <span>Radio ${b.deliveryRadiusKm || 5} km</span>
             </div>
@@ -1234,7 +1237,7 @@ class GodMarketApp {
           <div class="business-chip-avatar">${this.avatarIcon(b.avatar, 16)}</div>
           <div class="business-chip-info">
             <span class="business-chip-name">${this.escapeHTML(b.name)}</span>
-            <span class="business-chip-zone">${this.escapeHTML(b.neighborhood || 'Buenos Aires')}</span>
+            <span class="business-chip-zone">${this.escapeHTML(b.neighborhood || 'Garín')}</span>
           </div>
           <div class="business-chip-rating gm-inline-label">${this.icon('star-filled', 11)} ${b.rating || 5.0}</div>
         </div>
@@ -1296,8 +1299,8 @@ class GodMarketApp {
     }
 
     const cleanBadge = this.cleanText(business.badge) || 'Destacado';
-    const bLat = business.lat !== undefined ? business.lat : -34.5885;
-    const bLng = business.lng !== undefined ? business.lng : -58.4285;
+    const bLat = business.lat !== undefined ? business.lat : -34.42157;
+    const bLng = business.lng !== undefined ? business.lng : -58.73665;
     const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
     const radius = business.deliveryRadiusKm || 5.0;
     const inRange = dist <= radius;
@@ -1425,13 +1428,13 @@ class GodMarketApp {
         container.innerHTML = `
           <div class="catalog-empty-state" style="text-align: center; padding: 44px 24px; color: var(--cream-muted); background: var(--green-card); border-radius: 20px; border: 1px dashed rgba(200,169,106,0.3); margin: 20px 0;">
             <div class="gm-empty-icon-circle">${this.icon('patisserie', 28)}</div>
-            <h3 style="color: var(--cream); font-size: 1.35rem; margin-bottom: 8px;">Catálogo listo para cargar</h3>
+            <h3 style="color: var(--cream); font-size: 1.35rem; margin-bottom: 8px;">La carta se está armando</h3>
             <p style="font-size: 0.88rem; max-width: 480px; margin: 0 auto 18px auto; line-height: 1.55; color: var(--cream-muted);">
-              Aún no hay productos publicados en el marketplace. Como comercio o pastelero, podés registrarte y publicar tus creaciones con foto en minutos.
+              Pronto vas a encontrar acá las propuestas de los locales. ¿Tenés un negocio? Sumalo a GOD MARKET.
             </p>
             <button class="btn-primary" onclick="window.sellerPortal.chooseRole('vendedor')" style="width: auto; padding: 11px 26px; font-size: 0.9rem; margin: 0 auto;">
               ${this.icon('store', 16)}
-              <span>Acceso vendedores / Publicar producto</span>
+              <span>Sumar mi local</span>
             </button>
           </div>
         `;
@@ -1536,8 +1539,8 @@ class GodMarketApp {
     const b = window.productManager.getBusinessById(product.businessId);
     let reachInfo = '';
     if (b && showStoreMeta) {
-      const bLat = b.lat !== undefined ? b.lat : -34.5885;
-      const bLng = b.lng !== undefined ? b.lng : -58.4285;
+      const bLat = b.lat !== undefined ? b.lat : -34.42157;
+      const bLng = b.lng !== undefined ? b.lng : -58.73665;
       const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
       const inRange = dist <= (b.deliveryRadiusKm || 5.0);
       reachInfo = inRange
@@ -1632,14 +1635,14 @@ class GodMarketApp {
     const b = window.productManager.getBusinessById(product.businessId);
     if (storeZone) {
       if (b) {
-        const bLat = b.lat !== undefined ? b.lat : -34.5885;
-        const bLng = b.lng !== undefined ? b.lng : -58.4285;
+        const bLat = b.lat !== undefined ? b.lat : -34.42157;
+        const bLng = b.lng !== undefined ? b.lng : -58.73665;
         const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
         const inRange = dist <= (b.deliveryRadiusKm || 5.0);
         const distLabel = this.formatDistanceLabel(dist);
-        storeZone.innerHTML = `${this.escapeHTML(product.businessNeighborhood || 'Buenos Aires')} · <span style="color: ${inRange ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${inRange ? `En tu zona (${this.escapeHTML(distLabel)})` : `Solo retiro (${this.escapeHTML(distLabel)})`}</span>`;
+        storeZone.innerHTML = `${this.escapeHTML(product.businessNeighborhood || 'Garín')} · <span style="color: ${inRange ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">${inRange ? `En tu zona (${this.escapeHTML(distLabel)})` : `Solo retiro (${this.escapeHTML(distLabel)})`}</span>`;
       } else {
-        storeZone.textContent = product.businessNeighborhood || 'Buenos Aires';
+        storeZone.textContent = product.businessNeighborhood || 'Garín';
       }
     }
 
@@ -2852,8 +2855,8 @@ class GodMarketApp {
     const mapEl = document.getElementById('delivery-map');
     if (!mapEl || typeof L === 'undefined') return;
 
-    const defaultLat = (this.userCoords && typeof this.userCoords.lat === 'number') ? this.userCoords.lat : -34.6037;
-    const defaultLng = (this.userCoords && typeof this.userCoords.lng === 'number') ? this.userCoords.lng : -58.3816;
+    const defaultLat = (this.userCoords && typeof this.userCoords.lat === 'number') ? this.userCoords.lat : -34.42157;
+    const defaultLng = (this.userCoords && typeof this.userCoords.lng === 'number') ? this.userCoords.lng : -58.73665;
 
     this.deliveryMap = L.map('delivery-map', {
       center: [defaultLat, defaultLng],

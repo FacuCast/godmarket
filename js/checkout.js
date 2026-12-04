@@ -158,7 +158,7 @@ class CheckoutHandler {
 
     const isDelivery = cart.deliveryType === 'delivery';
     const deliveryText = isDelivery 
-      ? `• *Envío a Domicilio (A cargo del Vendedor):* ${cart.formatCurrency(cart.getEffectiveDeliveryFee())}\n• *Dirección:* ${formData.address}${formData.apartment ? ` (Piso/Depto: ${formData.apartment})` : ''}\n• *Zona/Barrio:* ${formData.zone || 'A coordinar'}\n• *Nota de Despacho:* Envío gestionado directamente por el cadete del local`
+      ? `• *Envío a Domicilio (A cargo del Vendedor):* ${cart.formatCurrency(cart.getEffectiveDeliveryFee())}\n• *Dirección:* ${formData.address}${formData.apartment ? ` (Piso/Depto: ${formData.apartment})` : ''}\n• *Zona/Barrio:* ${formData.zone || 'A coordinar'}\n• *Nota de Despacho:* Envío coordinado directamente con el local`
       : `• *Modalidad:* Retiro en Tienda del Vendedor (Sin cargo)`;
 
     const scheduleText = formData.deliveryTime 

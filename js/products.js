@@ -96,8 +96,8 @@ class ProductManager {
 
   getBusinessesFiltered(filter = 'all', userCoords = null, onlyInRange = false) {
     let list = this.businesses.map(b => {
-      const bLat = b.lat !== undefined ? b.lat : -34.5885;
-      const bLng = b.lng !== undefined ? b.lng : -58.4285;
+      const bLat = b.lat !== undefined ? b.lat : -34.42157;
+      const bLng = b.lng !== undefined ? b.lng : -58.73665;
       const radius = b.deliveryRadiusKm !== undefined ? b.deliveryRadiusKm : 5.0;
 
       let computedDist = null;
@@ -219,8 +219,8 @@ class ProductManager {
       reviews: 1,
       deliveryTime: "30-45 min",
       deliveryFee: 1500,
-      lat: newBusiness.lat || -34.5885,
-      lng: newBusiness.lng || -58.4285,
+      lat: newBusiness.lat || -34.42157,
+      lng: newBusiness.lng || -58.73665,
       deliveryRadiusKm: newBusiness.deliveryRadiusKm || 5.0,
       avatar: "store",
       badge: "Nuevo en GOD MARKET",

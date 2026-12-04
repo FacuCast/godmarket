@@ -97,7 +97,7 @@ class AdminManager {
       const esc = window.app && typeof window.app.escapeHTML === 'function'
         ? (v) => window.app.escapeHTML(String(v || ''))
         : (v) => String(v || '');
-      select.innerHTML = `<option value="${esc(currentSellerBiz.id)}">${esc(currentSellerBiz.name)} (${esc(currentSellerBiz.neighborhood || 'CABA')})</option>`;
+      select.innerHTML = `<option value="${esc(currentSellerBiz.id)}">${esc(currentSellerBiz.name)} (${esc(currentSellerBiz.neighborhood || 'Garín')})</option>`;
       select.value = currentSellerBiz.id;
       return;
     }
@@ -149,14 +149,14 @@ class AdminManager {
     // Determinar negocio
     let targetBusinessId = businessVal;
     let targetBusinessName = firstBiz ? firstBiz.name : "Atelier Café";
-    let targetBusinessNeighborhood = "Palermo";
+    let targetBusinessNeighborhood = "Garín";
     let targetBusinessAvatar = "store";
 
     if (businessVal === 'new_business') {
       const newNameInput = document.getElementById('new-biz-name');
       const newZoneInput = document.getElementById('new-biz-neighborhood');
       const newName = newNameInput ? newNameInput.value.trim() : '';
-      const newZone = newZoneInput ? newZoneInput.value.trim() : 'CABA';
+      const newZone = newZoneInput ? newZoneInput.value.trim() : 'Garín';
 
       if (!newName || newName.length < 2) {
         window.app.showToast("Ingresá el nombre de la nueva pastelería.", 'warn');

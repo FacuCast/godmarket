@@ -50,19 +50,19 @@
   <text x="600" y="275" font-family="'Cinzel', Georgia, serif" font-size="76" font-weight="800" fill="url(#goldGrad)" text-anchor="middle" letter-spacing="8" filter="url(#softGlow)">GOD MARKET</text>
 
   <!-- Subtitle / Tagline -->
-  <text x="600" y="335" font-family="'Outfit', -apple-system, sans-serif" font-size="20" font-weight="600" fill="#CBD8D1" text-anchor="middle" letter-spacing="6">FOOD · COFFEE · HEALTHY</text>
+  <text x="600" y="335" font-family="'Outfit', -apple-system, sans-serif" font-size="20" font-weight="600" fill="#CBD8D1" text-anchor="middle" letter-spacing="6">CAFÉ · PASTELERÍA · GARÍN</text>
 
   <!-- Divider Line -->
   <line x1="420" y1="365" x2="780" y2="365" stroke="url(#goldGrad)" stroke-width="1.5" opacity="0.6"/>
 
   <!-- Value Proposition -->
   <text x="600" y="420" font-family="'Cormorant Garamond', Georgia, serif" font-style="italic" font-size="34" font-weight="600" fill="#FAF6F0" text-anchor="middle" letter-spacing="1">
-    Cafeterías de Especialidad &amp; Desayunos Gourmet
+    Un buen desayuno, hecho en tu barrio
   </text>
 
   <!-- Location Badge -->
   <g transform="translate(600, 475)">
     <rect x="-180" y="0" width="360" height="42" rx="21" fill="rgba(212, 175, 55, 0.12)" stroke="url(#goldGrad)" stroke-width="1.2"/>
-    <text x="0" y="26" font-family="'Outfit', -apple-system, sans-serif" font-size="14" font-weight="700" fill="#FAF6F0" text-anchor="middle" letter-spacing="3">BUENOS AIRES · ENVÍO &amp; RETIRO</text>
+    <text x="0" y="26" font-family="'Outfit', -apple-system, sans-serif" font-size="14" font-weight="700" fill="#FAF6F0" text-anchor="middle" letter-spacing="3">GARÍN Y ALREDEDORES</text>
   </g>
 </svg>

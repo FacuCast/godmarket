@@ -1,0 +1,297 @@
+:root {
+  --radius-xs: 6px;
+  --radius-sm: 9px;
+  --radius-md: 13px;
+  --radius-lg: 17px;
+  --shadow-sm: 0 2px 8px rgba(4, 12, 9, 0.18);
+  --shadow-md: 0 8px 22px rgba(4, 12, 9, 0.24);
+  --shadow-lg: 0 16px 36px rgba(4, 12, 9, 0.32);
+  --shadow-gold: 0 2px 10px rgba(200, 169, 106, 0.10);
+  --shadow-float: 0 10px 28px rgba(4, 12, 9, 0.30);
+}
+
+.app-container {
+  box-shadow: none;
+}
+
+.app-header {
+  background: var(--green-deep) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--green-border) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+@media (min-width: 1024px) {
+  .app-header {
+    padding-right: 0 !important;
+    padding-left: 0 !important;
+  }
+}
+
+.hero-banner-god {
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(4, 12, 9, 0.22) !important;
+}
+
+.hero-god-title {
+  text-shadow: 0 2px 8px rgba(6, 14, 11, 0.42) !important;
+}
+
+.hero-god-sub {
+  text-shadow: 0 1px 5px rgba(6, 14, 11, 0.38) !important;
+}
+
+.hero-cta-primary,
+.hero-cta-secondary {
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.search-god-capsule {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+.search-god-capsule:focus-within {
+  box-shadow: 0 0 0 2px var(--primary-light) !important;
+}
+
+.story-ring,
+.story-avatar-inner {
+  border-radius: 12px !important;
+}
+
+.story-ring {
+  box-shadow: none !important;
+}
+
+.story-bubble.active .story-ring,
+.story-bubble:hover .story-ring {
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.product-card,
+.store-card-py {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+.product-card:hover,
+.store-card-py:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 16px rgba(4, 12, 9, 0.22) !important;
+}
+
+.product-card:hover .product-img,
+.store-card-py:hover .store-card-cover-img {
+  transform: none !important;
+}
+
+.product-tag,
+.favorite-btn,
+.store-card-badge-open,
+.store-card-badge-promo {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
+
+.modal-overlay {
+  backdrop-filter: blur(3px) !important;
+  -webkit-backdrop-filter: blur(3px) !important;
+}
+
+.bottom-sheet,
+.role-modal-card,
+.seller-auth-box {
+  border-radius: 14px !important;
+  box-shadow: 0 14px 36px rgba(3, 9, 7, 0.38) !important;
+}
+
+.role-modal-card {
+  background: var(--green-dark) !important;
+  border-color: var(--green-border) !important;
+}
+
+.role-modal-card::before {
+  display: none;
+}
+
+.role-choice-card {
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+.role-choice-card:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: none !important;
+}
+
+.side-drawer-overlay {
+  backdrop-filter: blur(2px) !important;
+  -webkit-backdrop-filter: blur(2px) !important;
+}
+
+.side-drawer {
+  background: var(--green-dark) !important;
+  border-right-color: var(--green-border) !important;
+  box-shadow: 8px 0 24px rgba(0, 0, 0, 0.28) !important;
+}
+
+.side-drawer-location {
+  background: var(--green-card) !important;
+  border-color: var(--green-border) !important;
+}
+
+.seller-auth-box {
+  background: var(--green-dark) !important;
+  border-color: var(--green-border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.seller-full-portal,
+.seller-auth-screen,
+.seller-onboarding-screen {
+  background: var(--green-deep) !important;
+}
+
+.seller-topbar {
+  background: var(--green-deep) !important;
+  border-bottom-color: var(--green-border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.seller-biz-hero {
+  background: var(--green-deep) !important;
+  border-bottom-color: var(--green-border) !important;
+}
+
+.seller-biz-stats-strip,
+.radius-control-card {
+  background: var(--green-card) !important;
+  border-color: var(--green-border) !important;
+  box-shadow: none !important;
+}
+
+.seller-biz-avatar-box,
+.onboarding-card {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+.onboarding-card {
+  background: var(--green-dark) !important;
+  border-color: var(--green-border) !important;
+}
+
+.seller-biz-header-card,
+.seller-promo-timer-banner,
+.seller-tab-pane,
+.seller-stat-item {
+  box-shadow: none !important;
+}
+
+.seller-action-pill,
+.role-btn-action,
+.btn-primary,
+.btn-secondary,
+.btn-add-prod,
+.btn-activate-promo-upload,
+.onboarding-submit-btn,
+.hero-cta-primary {
+  box-shadow: none !important;
+  border-radius: 7px !important;
+}
+
+.btn-primary,
+.btn-add-prod,
+.btn-activate-promo-upload,
+.onboarding-submit-btn,
+.hero-cta-primary,
+.role-btn-seller,
+.seller-tab-btn.active,
+.filter-chip-py.active,
+.filter-chip.active {
+  background: var(--primary) !important;
+  color: var(--green-deep) !important;
+  border-color: var(--primary) !important;
+}
+
+.filter-chip-py,
+.filter-chip {
+  border-radius: 7px !important;
+}
+
+.filter-chip-py.active,
+.filter-chip.active,
+.seller-tab-btn.active {
+  box-shadow: none !important;
+}
+
+.form-control:focus,
+.custom-input:focus,
+.onboarding-input:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 2px var(--primary-light) !important;
+}
+
+.footer-legal-link,
+.gm-footer-whatsapp,
+.gm-visit-pill,
+#pwa-install-pill.pwa-install-pill {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+}
+
+#stores-py-grid > .marketplace-empty-state,
+#products-section-container > .catalog-empty-state {
+  border: 1px solid var(--green-border) !important;
+  border-radius: 12px !important;
+  background: var(--green-card) !important;
+  box-shadow: none !important;
+}
+
+.gm-empty-icon-circle {
+  border-radius: 12px !important;
+  box-shadow: none !important;
+}
+
+.gm-footer {
+  border-top: 1px solid var(--green-border);
+  box-shadow: none !important;
+}
+
+.gm-footer-brand {
+  text-shadow: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .hero-banner-god {
+    border-radius: 8px !important;
+  }
+
+  .bottom-sheet {
+    border-top-left-radius: 16px !important;
+    border-top-right-radius: 16px !important;
+  }
+}
