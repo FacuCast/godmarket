@@ -1,261 +1,238 @@
-html[data-season="christmas"] {
-  --primary: #D98B78;
-  --primary-hover: #E5A08E;
-  --primary-light: rgba(217, 139, 120, 0.13);
-  --primary-gradient: linear-gradient(135deg, #E9AA91 0%, #C76D68 100%);
-  --gold-shine: linear-gradient(90deg, #C76D68, #F0C795, #C76D68);
-  --gold-border: rgba(217, 139, 120, 0.34);
-  --accent-gold: #D98B78;
-  --accent-gold-light: rgba(217, 139, 120, 0.13);
-  --shadow-gold: 0 4px 16px rgba(183, 75, 75, 0.18);
-  --season-mark: "✦";
-  --season-mark-color: #E7AA77;
+/* ============================================================================
+   GOD MARKET — ADORNOS EDITORIALES PARA FECHAS FESTIVAS
+   Preserva el 100% de la identidad visual (verde pino #0E1B16, oro champán
+   #C8A96A y tipografías oficiales). Solo agrega adornos sutiles de cada fecha.
+   ============================================================================ */
+
+/* Garantizar que las fechas festivas NUNCA alteren la paleta base ni las fuentes */
+html[data-season] .hero-banner-god {
+  position: relative;
+  overflow: hidden;
 }
 
-html[data-season="christmas"] body {
-  background-image:
-    radial-gradient(ellipse at 18% 0%, rgba(183, 75, 75, 0.09) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 100%, rgba(28, 76, 52, 0.48) 0%, transparent 65%);
-}
-
-html[data-season="new-year"] {
-  --primary: #E4C878;
-  --primary-hover: #F1D991;
-  --primary-light: rgba(228, 200, 120, 0.14);
-  --primary-gradient: linear-gradient(135deg, #F1D991 0%, #C8A96A 100%);
-  --gold-shine: linear-gradient(90deg, #C8A96A, #FFF0B7, #C8A96A);
-  --green-deep: #111827;
-  --green-dark: #172033;
-  --green-mid: #1D2940;
-  --green-card: #19253A;
-  --green-surface: #24324B;
-  --green-border: rgba(235, 230, 215, 0.13);
-  --green-border-subtle: rgba(235, 230, 215, 0.08);
-  --shadow-gold: 0 4px 18px rgba(228, 200, 120, 0.2);
-  --season-mark: "✧";
-  --season-mark-color: #F1D991;
-}
-
-html[data-season="new-year"] body {
-  background-image:
-    radial-gradient(ellipse at 18% 0%, rgba(105, 121, 177, 0.16) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 100%, rgba(200, 169, 106, 0.12) 0%, transparent 65%);
-}
-
-html[data-season="easter"] {
-  --primary: #C9A6CE;
-  --primary-hover: #D9BBDD;
-  --primary-light: rgba(201, 166, 206, 0.14);
-  --primary-gradient: linear-gradient(135deg, #D9BBDD 0%, #B38AB9 100%);
-  --gold-shine: linear-gradient(90deg, #B38AB9, #E8D0EA, #B38AB9);
-  --green-deep: #18231E;
-  --green-dark: #1C2A23;
-  --green-mid: #24352C;
-  --green-card: #203128;
-  --green-surface: #2A3D33;
-  --green-border: rgba(239, 230, 239, 0.13);
-  --green-border-subtle: rgba(239, 230, 239, 0.08);
-  --shadow-gold: 0 4px 16px rgba(201, 166, 206, 0.18);
-}
-
-html[data-season="easter"] body {
-  background-image:
-    radial-gradient(ellipse at 18% 0%, rgba(201, 166, 206, 0.13) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 100%, rgba(104, 185, 142, 0.12) 0%, transparent 65%);
-}
-
-html[data-season="three-kings"] {
-  --primary: #D7B66D;
-  --primary-hover: #E8CE8F;
-  --primary-light: rgba(215, 182, 109, 0.14);
-  --primary-gradient: linear-gradient(135deg, #E8CE8F 0%, #B38AB9 100%);
-  --green-deep: #211D32;
-  --green-dark: #29243D;
-  --green-mid: #342D4C;
-  --green-card: #2D2744;
-  --green-surface: #3B3454;
-  --season-mark: "✧";
-  --season-mark-color: #E8CE8F;
-}
-
-html[data-season="carnival"] {
-  --primary: #D9A0D0;
-  --primary-hover: #E7B8DF;
-  --primary-light: rgba(217, 160, 208, 0.15);
-  --primary-gradient: linear-gradient(135deg, #E7B8DF 0%, #C47BB5 100%);
-  --green-deep: #24182D;
-  --green-dark: #2D1E38;
-  --green-mid: #392648;
-  --green-card: #33223F;
-  --green-surface: #443052;
-  --season-mark: "✿";
-  --season-mark-color: #F0C878;
-}
-
-html[data-season="valentines"],
-html[data-season="women-day"],
-html[data-season="mothers-day"] {
-  --primary: #D993A4;
-  --primary-hover: #E9AEB9;
-  --primary-light: rgba(217, 147, 164, 0.14);
-  --primary-gradient: linear-gradient(135deg, #E9AEB9 0%, #C8758C 100%);
-  --green-deep: #281A22;
-  --green-dark: #302029;
-  --green-mid: #3C2933;
-  --green-card: #36242E;
-  --green-surface: #49313D;
-  --season-mark: "♥";
-  --season-mark-color: #E9AEB9;
-}
-
-html[data-season="remembrance"] {
-  --primary: #A9B6C5;
-  --primary-hover: #C0CBD7;
-  --primary-light: rgba(169, 182, 197, 0.12);
-  --primary-gradient: linear-gradient(135deg, #C0CBD7 0%, #8798AB 100%);
-  --green-deep: #202933;
-  --green-dark: #27313D;
-  --green-mid: #313D4A;
-  --green-card: #2B3744;
-  --green-surface: #394654;
-  --season-mark: "•";
-  --season-mark-color: #C0CBD7;
-}
-
-html[data-season="malvinas"],
-html[data-season="cockade-day"],
-html[data-season="may-revolution"],
-html[data-season="flag-day"],
-html[data-season="independence-day"],
-html[data-season="san-martin"],
-html[data-season="sovereignty"] {
-  --primary: #91C8E8;
-  --primary-hover: #AED9F0;
-  --primary-light: rgba(145, 200, 232, 0.13);
-  --primary-gradient: linear-gradient(135deg, #AED9F0 0%, #75B7DD 100%);
-  --green-deep: #14283A;
-  --green-dark: #193147;
-  --green-mid: #203D56;
-  --green-card: #1B354C;
-  --green-surface: #294762;
-  --season-mark: "✦";
-  --season-mark-color: #AED9F0;
-}
-
-html[data-season="labor-day"],
-html[data-season="guemes"],
-html[data-season="tradition-day"],
-html[data-season="immigrants-day"],
-html[data-season="cultural-diversity"] {
-  --primary: #D5A76D;
-  --primary-hover: #E4BD8A;
-  --primary-light: rgba(213, 167, 109, 0.14);
-  --primary-gradient: linear-gradient(135deg, #E4BD8A 0%, #B88952 100%);
-  --green-deep: #292117;
-  --green-dark: #33291D;
-  --green-mid: #403322;
-  --green-card: #392E20;
-  --green-surface: #4A3B29;
-  --season-mark: "❧";
-  --season-mark-color: #E4BD8A;
-}
-
-html[data-season="fathers-day"],
-html[data-season="teachers-day"] {
-  --primary: #83B6A1;
-  --primary-hover: #A0CBB8;
-  --primary-light: rgba(131, 182, 161, 0.13);
-  --primary-gradient: linear-gradient(135deg, #A0CBB8 0%, #68A68E 100%);
-  --green-deep: #1C2635;
-  --green-dark: #222F3E;
-  --green-mid: #2D3C4B;
-  --green-card: #273644;
-  --green-surface: #354757;
-  --season-mark: "♥";
-  --season-mark-color: #A0CBB8;
-}
-
-html[data-season="friendship-day"] {
-  --primary: #E2B36E;
-  --primary-hover: #F0CA8F;
-  --primary-light: rgba(226, 179, 110, 0.14);
-  --primary-gradient: linear-gradient(135deg, #F0CA8F 0%, #CB8D50 100%);
-  --green-deep: #2A2118;
-  --green-dark: #33291E;
-  --green-mid: #403325;
-  --green-card: #392E22;
-  --green-surface: #4A3C2D;
-  --season-mark: "♡";
-  --season-mark-color: #F0CA8F;
-}
-
-html[data-season="childrens-day"],
-html[data-season="spring"],
-html[data-season="animals-day"] {
-  --primary: #8CCBB4;
-  --primary-hover: #A9DCC9;
-  --primary-light: rgba(140, 203, 180, 0.14);
-  --primary-gradient: linear-gradient(135deg, #A9DCC9 0%, #68B98E 100%);
-  --green-deep: #182A23;
-  --green-dark: #1E342B;
-  --green-mid: #294237;
-  --green-card: #233A30;
-  --green-surface: #304B3F;
-  --season-mark: "✿";
-  --season-mark-color: #A9DCC9;
-}
-
-html[data-season="carnival"] body {
-  background-image:
-    radial-gradient(ellipse at 18% 0%, rgba(196, 123, 181, 0.15) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 100%, rgba(240, 200, 120, 0.11) 0%, transparent 65%);
-}
-
-html[data-season="remembrance"] body {
-  background-image:
-    radial-gradient(ellipse at 18% 0%, rgba(169, 182, 197, 0.08) 0%, transparent 55%),
-    radial-gradient(ellipse at 85% 100%, rgba(58, 76, 96, 0.34) 0%, transparent 65%);
-}
-
-html[data-season] .gm-splash-logo-frame::after,
-html[data-season] .pwa-logo-medallion::after {
+/* ── 1. Adorno colgante superior derecho del Hero (Arbolito / Guirnalda / Motivo) ── */
+.gm-season-hero-ornament {
   position: absolute;
-  z-index: 1;
-  top: 5px;
-  right: 6px;
-  display: grid;
-  width: 22px;
-  height: 22px;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.45);
-  border-radius: 50%;
-  background: rgba(14, 27, 22, 0.88);
-  color: var(--season-mark-color, #F4EFE6);
-  font-size: 15px;
-  line-height: 1;
+  top: -2px;
+  right: 12px;
+  z-index: 2;
+  width: 248px;
+  max-width: 58%;
+  height: auto;
   pointer-events: none;
-  content: var(--season-mark, "");
+  user-select: none;
+  opacity: 0.94;
+  filter: drop-shadow(0 6px 14px rgba(4, 12, 9, 0.45));
 }
 
-html[data-season="easter"] .gm-splash-logo-frame::after,
-html[data-season="easter"] .pwa-logo-medallion::after {
-  content: "";
+.gm-season-hero-ornament svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* ── 2. Sello festivo discreto en el eyebrow del Hero (misma tipografía oficial) ── */
+.gm-season-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  border: 1px solid rgba(200, 169, 106, 0.34);
+  background: rgba(14, 27, 22, 0.68);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.gm-season-pill svg {
   width: 13px;
-  height: 17px;
-  border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  background: linear-gradient(135deg, #F2C7CF 0 50%, #C9A6CE 50%);
+  height: 13px;
+  flex-shrink: 0;
+  display: block;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html[data-season="new-year"] .gm-splash-logo-frame::after,
-  html[data-season="carnival"] .gm-splash-logo-frame::after {
-    animation: seasonal-sparkle 2.4s ease-in-out infinite;
+/* ── 3. Adorno editorial sutil en la cabecera del Footer ── */
+.gm-season-footer-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--primary);
+  opacity: 0.88;
+  pointer-events: none;
+  user-select: none;
+}
+
+.gm-season-footer-ornament::before,
+.gm-season-footer-ornament::after {
+  content: "";
+  width: 34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(200, 169, 106, 0.42), transparent);
+}
+
+.gm-season-footer-ornament svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .gm-season-footer-ornament {
+    justify-content: flex-start;
   }
 
-  @keyframes seasonal-sparkle {
-    50% {
-      transform: scale(1.12) rotate(12deg);
-    }
+  .gm-season-footer-ornament::before {
+    display: none;
+  }
+
+  .gm-season-footer-ornament::after {
+    width: 48px;
+    background: linear-gradient(90deg, rgba(200, 169, 106, 0.45), transparent);
+  }
+}
+
+/* ── 4. Insignia festiva minimalista en el medallón del Splash / PWA ── */
+.gm-season-medallion-pin {
+  position: absolute;
+  z-index: 3;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(14, 27, 22, 0.92);
+  border: 1px solid rgba(200, 169, 106, 0.55);
+  box-shadow: 0 3px 10px rgba(3, 10, 7, 0.48);
+  pointer-events: none;
+}
+
+.gm-season-medallion-pin svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.pwa-logo-medallion:not(.pwa-logo-medallion-lg) .gm-season-medallion-pin {
+  top: 2px;
+  right: 2px;
+  width: 17px;
+  height: 17px;
+}
+
+.pwa-logo-medallion:not(.pwa-logo-medallion-lg) .gm-season-medallion-pin svg {
+  width: 10px;
+  height: 10px;
+}
+
+/* ── 5. Micro-adorno sutil junto al logo del Header en escritorio ── */
+.gm-season-brand-charm {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: rgba(200, 169, 106, 0.09);
+  border: 1px solid rgba(200, 169, 106, 0.24);
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.gm-season-brand-charm svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .app-header .gm-season-brand-charm {
+    display: inline-flex;
+  }
+}
+
+/* ── 6. Responsividad móvil: adornos limpios que nunca tapan texto ni desbordan ── */
+@media (max-width: 640px) {
+  .gm-season-hero-ornament {
+    width: 146px;
+    right: 4px;
+    top: -2px;
+    opacity: 0.85;
+  }
+
+  .hero-eyebrow {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+    column-gap: 7px;
+    max-width: calc(100% - 108px);
+  }
+
+  .hero-eyebrow > span:not(.hero-eyebrow-dot):not(.gm-season-pill) {
+    flex: 1 1 calc(100% - 20px);
+    min-width: 0;
+  }
+
+  .gm-season-pill {
+    margin-left: 0;
+    font-size: 0.63rem;
+    padding: 2px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .gm-season-hero-ornament {
+    width: 122px;
+    right: 2px;
+    opacity: 0.78;
+  }
+}
+
+/* ── 7. Movimiento sereno y orgánico (cero parpadeos molestos) ── */
+@media (prefers-reduced-motion: no-preference) {
+  .gm-ornament-sway-a {
+    transform-box: fill-box;
+    transform-origin: top center;
+    animation: gmOrnamentSwayA 5.8s ease-in-out infinite;
+  }
+
+  .gm-ornament-sway-b {
+    transform-box: fill-box;
+    transform-origin: top center;
+    animation: gmOrnamentSwayB 6.9s ease-in-out infinite;
+  }
+
+  .gm-ornament-glow {
+    animation: gmOrnamentTwinkle 4.2s ease-in-out infinite;
+  }
+
+  @keyframes gmOrnamentSwayA {
+    0%, 100% { transform: rotate(-1.6deg); }
+    50% { transform: rotate(1.8deg); }
+  }
+
+  @keyframes gmOrnamentSwayB {
+    0%, 100% { transform: rotate(1.5deg); }
+    50% { transform: rotate(-1.7deg); }
+  }
+
+  @keyframes gmOrnamentTwinkle {
+    0%, 100% { opacity: 0.62; }
+    50% { opacity: 1; }
   }
 }

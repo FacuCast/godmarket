@@ -1,5 +1,5 @@
-// Service Worker para GOD MARKET PWA (v28 - Elevated Original Crest Jewel Edition + Adaptive Mobile Icons)
-const CACHE_NAME = 'godmarket-v28';
+// Service Worker para GOD MARKET PWA (v29 - Editorial Seasonal Ornaments Preserving Brand Identity)
+const CACHE_NAME = 'godmarket-v29';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

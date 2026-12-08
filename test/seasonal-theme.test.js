@@ -67,3 +67,15 @@ test('uses the Buenos Aires calendar date for seasonal boundaries', () => {
   assert.equal(getSeasonalTheme(new Date('2026-12-08T02:59:59Z')), null);
   assert.equal(getSeasonalTheme(new Date('2026-12-08T03:00:00Z')).id, 'christmas');
 });
+
+test('keeps GOD MARKET brand identity color and defines ornament metadata on festive dates', () => {
+  const dec8 = getSeasonalTheme(buenosAiresDate('2026-12-08'));
+  assert.equal(dec8.id, 'christmas');
+  assert.equal(dec8.ornamentGroup, 'christmas');
+  assert.equal(dec8.themeColor, '#0E1B16');
+  assert.ok(dec8.label.includes('8 Dic'));
+
+  const july9 = getSeasonalTheme(buenosAiresDate('2026-07-09'));
+  assert.equal(july9.ornamentGroup, 'patriotic');
+  assert.equal(july9.themeColor, '#0E1B16');
+});
