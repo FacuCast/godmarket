@@ -588,7 +588,14 @@ class SellerPortalManager {
     const description = document.getElementById('onboard-desc')?.value.trim();
     const transferAlias = document.getElementById('onboard-transfer-alias')?.value.trim() || '';
     const transferAccountHolder = document.getElementById('onboard-transfer-holder')?.value.trim() || '';
-    const avatar = document.getElementById('onboard-avatar')?.value || 'patisserie';
+    const avatar = {
+      patisserie: '🍰',
+      coffee: '☕',
+      croissant: '🥐',
+      healthy: '🥑',
+      boxes: '🎁',
+      cookies: '🍪'
+    }[document.getElementById('onboard-avatar')?.value || 'patisserie'] || '🍰';
 
     const phoneDigits = phone ? phone.replace(/\D/g, '') : '';
     if (!bizName || phoneDigits.length < 8 || phoneDigits.length > 20) {
@@ -857,11 +864,11 @@ class SellerPortalManager {
             ${o.deliveryTime ? `<strong>Horario solicitado:</strong> ${window.app.escapeHTML(o.deliveryTime)}<br>` : ''}
             ${o.comments ? `<strong>Indicaciones:</strong> ${window.app.escapeHTML(o.comments)}<br>` : ''}
             <strong>Productos:</strong>${itemsMarkup || ' Sin detalle'}<br>
-            <strong>Total abonado por comprador:</strong> <span style="color: var(--primary); font-weight: 700;">$${Number(o.total || 0).toLocaleString('es-AR')}</span>
+            <strong>Total del pedido (pago no verificado):</strong> <span style="color: var(--primary); font-weight: 700;">$${Number(o.total || 0).toLocaleString('es-AR')}</span>
             ${o.isPromoOrder || (Number(o.serviceFee || 0) === 0 && Number(o.waivedServiceFee || 0) > 0)
               ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--success); font-weight: 600;">Mes bonificado activo: 0% cargo de servicio (recibís el 100% de tu precio habitual · ahorro comprador: $${Number(o.waivedServiceFee || 0).toLocaleString('es-AR')})</div>`
               : (Number(o.serviceFee || 0) > 0
-                ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--text-muted);">Neto de tu local (100% precio habitual + envío): <strong style="color:var(--text-main);">$${Number(o.merchantPayout || (Number(o.total || 0) - Number(o.serviceFee || 0))).toLocaleString('es-AR')}</strong> · Servicio GOD MARKET (${servicePercent}%): $${Number(o.serviceFee).toLocaleString('es-AR')}</div>`
+                ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--text-muted);">Neto correspondiente a tu local (precio + envío): <strong style="color:var(--text-main);">$${Number(o.merchantPayout || (Number(o.total || 0) - Number(o.serviceFee || 0))).toLocaleString('es-AR')}</strong> · Cargo de servicio GOD MARKET (${servicePercent}%): $${Number(o.serviceFee).toLocaleString('es-AR')}. El pago y la liquidación se coordinan por fuera de la plataforma.</div>`
                 : '')}
           </div>
 

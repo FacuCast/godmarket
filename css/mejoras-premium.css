@@ -1902,9 +1902,76 @@ img {
   margin-bottom: 10px;
 }
 
-.order-history-footer {
+.order-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-progress-step {
+  min-width: 0;
+  color: #8CA093;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.order-progress-step::before {
+  display: block;
+  width: 9px;
+  height: 9px;
+  margin: 0 auto 5px;
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  border-radius: 50%;
+  background: #081E16;
+  content: "";
+}
+
+.order-progress-step.is-complete,
+.order-progress-step.is-current {
+  color: #F5D77F;
+}
+
+.order-progress-step.is-complete::before {
+  border-color: #68B98E;
+  background: #68B98E;
+}
+
+.order-progress-step.is-current::before {
+  border-color: #F5D77F;
+  box-shadow: 0 0 0 3px rgba(245, 215, 127, 0.16);
+}
+
+.order-progress-note {
+  margin: 10px 0;
+  color: #DF6B63;
+  font-size: 0.76rem;
+}
+
+.order-fulfillment-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.order-fulfillment-row {
   display: flex;
   justify-content: space-between;
+  gap: 10px;
+  font-size: 0.72rem;
+}
+
+.order-history-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
   align-items: center;
   padding-top: 8px;
   border-top: 1px dashed rgba(212, 175, 55, 0.2);
@@ -1914,11 +1981,20 @@ img {
   font-size: 1.1rem;
   font-weight: 800;
   font-family: 'Outfit', sans-serif;
+  white-space: nowrap;
 }
 
 .order-history-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+.order-history-footer .order-dispute-section {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  padding-top: 8px;
 }
 
 .btn-order-action {

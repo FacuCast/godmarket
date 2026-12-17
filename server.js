@@ -1069,6 +1069,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         subtotal,
         serviceFee,
         serviceFeeRate: promoState.serviceFeeRate,
+        standardServiceFeeRate: promoState.standardServiceFeeRate,
         waivedServiceFee,
         isPromoOrder: promoState.isPromoActive,
         deliveryFee: effectiveDeliveryFee,
@@ -1120,6 +1121,26 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       (sum, order) => sum + Number((existingOrders.get(order.id) || order).total),
       0
     );
+    if (orderData.total !== undefined) {
+      const submittedTotal = Number(orderData.total);
+      if (!Number.isFinite(submittedTotal) || submittedTotal < 0) {
+        return res.status(400).json({ error: 'El total enviado no es válido.' });
+      }
+      if (Math.abs(submittedTotal - orderGrandTotal) > 0.01) {
+        return res.status(409).json({
+          code: 'ORDER_TOTAL_CHANGED',
+          error: 'El catálogo o las condiciones del pedido cambiaron.',
+          total: orderGrandTotal
+        });
+      }
+    }
+    if (paymentMethod === 'transfer' &&
+        orderPlans.some(order => order.serviceFee > 0) &&
+        !(process.env.MERCADOPAGO_ALIAS && process.env.MERCADOPAGO_CVU && process.env.MERCADOPAGO_ACCOUNT_HOLDER)) {
+      return res.status(400).json({
+        error: 'La transferencia no está disponible hasta configurar la cuenta de GOD MARKET para el cargo de servicio.'
+      });
+    }
     if (paymentMethod === 'cash' && cashAmount !== '' && cashAmount < orderGrandTotal) {
       return res.status(400).json({ error: 'El efectivo indicado no alcanza para cubrir el total del pedido.' });
     }
@@ -1146,6 +1167,12 @@ app.get('/api/orders/:id/status', (req, res) => {
       return res.status(403).json({ error: 'El teléfono no coincide con los datos del pedido.' });
     }
     const dispute = db.getDisputeByOrderId(order.id);
+    const orderGroupId = String(order.id).replace(/-\d+$/, '');
+    const relatedOrders = db.getOrders().filter(candidate => {
+      const candidateId = String(candidate.id);
+      return (candidateId === orderGroupId || candidateId.startsWith(`${orderGroupId}-`)) &&
+        String(candidate.customerPhone || '').replace(/\D/g, '') === phone;
+    });
     res.json({
       success: true,
       orderId: order.id,
@@ -1156,7 +1183,21 @@ app.get('/api/orders/:id/status', (req, res) => {
         status: dispute.status,
         resolution: dispute.resolution,
         resolutionNote: dispute.resolutionNote
-      } : null
+      } : null,
+      orders: relatedOrders.map(relatedOrder => {
+        const relatedDispute = db.getDisputeByOrderId(relatedOrder.id);
+        return {
+          orderId: relatedOrder.id,
+          status: relatedOrder.status || 'pendiente',
+          updatedAt: relatedOrder.updatedAt || relatedOrder.createdAt || null,
+          dispute: relatedDispute ? {
+            id: relatedDispute.id,
+            status: relatedDispute.status,
+            resolution: relatedDispute.resolution,
+            resolutionNote: relatedDispute.resolutionNote
+          } : null
+        };
+      })
     });
   } catch (err) {
     res.status(500).json({ error: 'Error al consultar estado del pedido.' });
@@ -1205,13 +1246,31 @@ app.post('/api/orders/:id/dispute', disputeLimiter, async (req, res) => {
       return res.status(403).json({ error: 'El teléfono no coincide con los datos del pedido.' });
     }
     const validReasons = ['no_response', 'wrong_order', 'quality_issue', 'cancellation_revocation', 'arrepentimiento', 'other'];
-    const safeReason = validReasons.includes(reason) ? reason : 'no_response';
+    if (!validReasons.includes(reason)) {
+      return res.status(400).json({ error: 'El motivo del reclamo no es válido.' });
+    }
+    const safeReason = reason;
     const matchesCustomerPhone = relatedOrder =>
       relatedOrder &&
       String(relatedOrder.customerPhone || '').replace(/\D/g, '') === normalizedPhone;
     const validRelatedOrderIds = orders
       .filter(matchesCustomerPhone)
       .map(relatedOrder => relatedOrder.id);
+    if (safeReason === 'no_response') {
+      const eligibleOrders = orders
+        .filter(matchesCustomerPhone)
+        .every(relatedOrder => {
+          const createdAt = Date.parse(relatedOrder.createdAt || '');
+          return relatedOrder.status === 'pendiente' &&
+            Number.isFinite(createdAt) &&
+            Date.now() - createdAt >= 30 * 60 * 1000;
+        });
+      if (!eligibleOrders) {
+        return res.status(409).json({
+          error: 'La falta de respuesta se puede reportar cuando el pedido sigue pendiente después de 30 minutos.'
+        });
+      }
+    }
     const disputes = [];
     for (const relatedOrder of orders) {
       if (!matchesCustomerPhone(relatedOrder)) continue;

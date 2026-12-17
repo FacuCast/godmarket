@@ -291,6 +291,38 @@
   text-shadow: none !important;
 }
 
+@media (max-width: 380px) {
+  #pwa-install-pill.pwa-install-pill {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .pwa-logo-medallion {
+    width: 40px;
+    height: 40px;
+  }
+
+  .pwa-pill-body strong {
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .pwa-pill-body span {
+    display: none;
+  }
+
+  .btn-pwa-install-action {
+    min-height: 44px;
+    padding: 8px 10px;
+  }
+
+  .btn-pwa-close-action {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

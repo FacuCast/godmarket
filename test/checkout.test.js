@@ -69,9 +69,39 @@ test('builds transfer alias and per-business total for mixed-vendor carts', () =
   const payments = checkout.getTransferPayments(cart);
   assert.equal(payments.length, 2);
   assert.equal(payments[0].transferAlias, 'uno.mp');
-  assert.equal(payments[0].total, 14200);
+  assert.equal(payments[0].serviceFee, 1200);
+  assert.equal(payments[0].merchantAmount, 13000);
+  assert.equal(payments[0].total, 13000);
   assert.equal(payments[1].transferAlias, 'dos.mp');
+  assert.equal(payments[1].serviceFee, 0);
+  assert.equal(payments[1].merchantAmount, 30000);
   assert.equal(payments[1].total, 30000);
+});
+
+test('shows GOD MARKET service fee separately from merchant transfer', () => {
+  const checkout = createCheckout([
+    {
+      id: 'one',
+      name: 'Comercio Uno',
+      transferAlias: 'uno.mp',
+      transferAccountHolder: 'Titular Uno',
+      deliveryFee: 1000,
+      freeShippingFrom: 45000,
+      serviceFeeRate: 0.1
+    }
+  ]);
+  checkout.bankDetails = {
+    mercadoPagoAlias: 'godmarket.mp',
+    mercadoPagoCvu: '0000003100000000000000',
+    mercadoPagoHolder: 'GOD MARKET'
+  };
+  const details = checkout.renderTransferDetails([
+    { businessName: 'Comercio Uno', transferAlias: 'uno.mp', total: 13000 }
+  ], 1200);
+
+  assert.match(details, /Transferir: <strong>\$\s13\.000<\/strong>/);
+  assert.match(details, /GOD MARKET · Cargo de servicio/);
+  assert.match(details, /Transferir: <strong>\$\s1\.200<\/strong>/);
 });
 
 test('generates collision-free order numbers across separate devices and formats WhatsApp phones', () => {

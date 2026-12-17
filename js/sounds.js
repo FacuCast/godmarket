@@ -13,9 +13,12 @@
       this.enabled = this.loadPreference();
       this._lastPlayTime = 0;
       this._lastPriority = 0;
+      this._unlocked = false;
 
       // Desbloquear AudioContext en la primera interacción del usuario (requisito Safari/Chrome)
-      const unlock = () => {
+      const unlock = (event) => {
+        if (!event.isTrusted) return;
+        this._unlocked = true;
         this.ensureContext();
         window.removeEventListener('pointerdown', unlock, true);
         window.removeEventListener('keydown', unlock, true);
@@ -166,7 +169,7 @@
     }
 
     play(soundName) {
-      if (!this.enabled) return;
+      if (!this.enabled || !this._unlocked) return;
 
       const priorities = {
         tap: 1,

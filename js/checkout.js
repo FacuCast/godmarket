@@ -93,14 +93,25 @@ class CheckoutHandler {
       const deliveryFee = cart.deliveryType === 'delivery' && business.subtotal < business.freeShippingFrom
         ? business.deliveryFee
         : 0;
+      const merchantAmount = business.subtotal + deliveryFee;
       return {
         ...business,
-        total: business.subtotal + serviceFee + deliveryFee
+        serviceFee,
+        merchantAmount,
+        total: merchantAmount
       };
     });
   }
 
-  renderTransferDetails(payments) {
+  hasPlatformTransferDetails() {
+    return Boolean(
+      this.bankDetails.mercadoPagoAlias &&
+      this.bankDetails.mercadoPagoCvu &&
+      this.bankDetails.mercadoPagoHolder
+    );
+  }
+
+  renderTransferDetails(payments, platformFee = 0) {
     const formatCurrency = amount => Number(amount).toLocaleString('es-AR', {
       style: 'currency',
       currency: 'ARS',
@@ -110,8 +121,11 @@ class CheckoutHandler {
     if (!payments.length || payments.some(payment => !payment.transferAlias)) {
       return '<p class="bank-subtitle">La transferencia estará disponible cuando todos los comercios del pedido configuren su alias.</p>';
     }
+    if (platformFee > 0 && !this.hasPlatformTransferDetails()) {
+      return '<p class="bank-subtitle">La transferencia todavía no está disponible: falta configurar la cuenta de GOD MARKET para cobrar el cargo de servicio.</p>';
+    }
 
-    return payments.map(payment => `
+    const businessDetails = payments.map(payment => `
       <div class="bank-row" style="align-items: flex-start; margin-top: 12px;">
         <div style="flex: 1;">
           <strong>${escape(payment.businessName)}</strong>
@@ -123,9 +137,23 @@ class CheckoutHandler {
         <button type="button" class="copy-btn" data-transfer-alias="${escape(payment.transferAlias)}" onclick="window.app.copyTransferAlias(this)">Copiar</button>
       </div>
     `).join('');
+    const platformDetails = platformFee > 0 ? `
+      <div class="bank-row" style="align-items: flex-start; margin-top: 12px;">
+        <div style="flex: 1;">
+          <strong>GOD MARKET · Cargo de servicio</strong>
+          <div class="bank-label" style="margin-top: 6px;">ALIAS MERCADO PAGO</div>
+          <strong class="bank-code">${escape(this.bankDetails.mercadoPagoAlias)}</strong>
+          <div class="bank-value">CVU: <strong>${escape(this.bankDetails.mercadoPagoCvu)}</strong></div>
+          <div class="bank-value">Titular: ${escape(this.bankDetails.mercadoPagoHolder)}</div>
+          <div class="bank-value">Transferir: <strong>${formatCurrency(platformFee)}</strong></div>
+        </div>
+        <button type="button" class="copy-btn copy-btn-mp" onclick="window.app.copyMPAlias()">Copiar alias</button>
+      </div>
+    ` : '';
+    return businessDetails + platformDetails;
   }
 
-  generateWhatsAppMessage(formData, cart, orderId) {
+  generateWhatsAppMessage(formData, cart, orderId, transferPayments = null, platformFee = cart.getServiceFee()) {
     const items = cart.items;
     let itemsText = "";
     const businessesSet = new Set();
@@ -176,15 +204,17 @@ class CheckoutHandler {
       ? `\n• *Paga con:* $${formData.cashAmount}` 
       : '';
     const transferNote = formData.paymentMethod === 'transfer'
-      ? `\n${this.getTransferPayments(cart).map(payment =>
+      ? `\n${(transferPayments || this.getTransferPayments(cart)).map(payment =>
         `• *Transferencia a ${payment.businessName}:* Alias ${payment.transferAlias || 'a confirmar'} · ${cart.formatCurrency(payment.total)}`
-      ).join('\n')}`
+      ).join('\n')}${platformFee > 0
+        ? `\n• *Cargo GOD MARKET:* Alias Mercado Pago ${this.bankDetails.mercadoPagoAlias} · ${cart.formatCurrency(platformFee)}`
+        : ''}`
       : '';
 
     const message = 
 `¡Hola GOD MARKET! ✦
 *NUEVO PEDIDO MARKETPLACE #${orderId}*
-► *LOGÍSTICA:* Envío a cargo del vendedor
+► *LOGÍSTICA:* ${isDelivery ? 'Envío a cargo del vendedor' : 'Retiro en el local'}
 
 ◆ *LOCALES / VENDEDORES:* ${businessesListStr}
 
@@ -273,13 +303,16 @@ Por favor confírmenme el pedido para que el vendedor comience la preparación y
         deliveryTime: order.formData.deliveryTime,
         comments: order.formData.comments,
         cashAmount: order.formData.cashAmount,
+        total: order.total,
         items: order.items
       })
     });
 
     const result = await response.json();
     if (!response.ok || !result.success || !Array.isArray(result.orders) || result.orders.length === 0) {
-      throw new Error(result.error || 'No se pudo registrar el pedido. Intenta nuevamente.');
+      const error = new Error(result.error || 'No se pudo registrar el pedido. Intenta nuevamente.');
+      error.code = result.code || '';
+      throw error;
     }
     return result.orders;
   }
@@ -314,9 +347,6 @@ Por favor confírmenme el pedido para que el vendedor comience la preparación y
     const waivedServiceFeeFormatted = cart.formatCurrency(waivedServiceFee);
     const itemsCopy = JSON.parse(JSON.stringify(cart.items));
 
-    const message = this.generateWhatsAppMessage(formData, cart, orderId);
-    const whatsappUrl = this.buildWhatsAppUrl(message);
-
     const now = new Date();
     const dateFormatted = now.toLocaleDateString('es-AR', {
       day: 'numeric',
@@ -340,11 +370,11 @@ Por favor confírmenme el pedido para que el vendedor comience la preparación y
       deliveryType: cart.deliveryType,
       items: itemsCopy,
       formData,
-      rawMessage: message,
+      rawMessage: '',
       paymentMethod: formData.paymentMethod,
-      proofWhatsappUrl: this.generateReceiptProofUrl(orderId, totalFormatted, formData.paymentMethod),
-      whatsappUrl,
-      whatsappWebUrl: this.buildWhatsAppUrl(message, true),
+      proofWhatsappUrl: '',
+      whatsappUrl: '',
+      whatsappWebUrl: '',
       createdAt: now.toISOString(),
       dateFormatted
     };
@@ -352,15 +382,65 @@ Por favor confírmenme el pedido para que el vendedor comience la preparación y
     try {
       const persistedOrders = await this.persistOrder(this.lastOrder);
       this.lastOrder.serverOrderIds = persistedOrders.map(order => order.id);
+      this.lastOrder.serverOrders = persistedOrders.map(order => ({
+        id: order.id,
+        businessId: order.businessId,
+        businessName: order.items?.[0]?.product?.businessName || 'Comercio',
+        status: order.status || 'pendiente',
+        deliveryType: order.deliveryType || cart.deliveryType,
+        createdAt: order.createdAt || this.lastOrder.createdAt
+      }));
+      this.lastOrder.items = persistedOrders.flatMap(order => order.items || []);
+      this.lastOrder.subtotal = persistedOrders.reduce((sum, order) => sum + Number(order.subtotal || 0), 0);
+      this.lastOrder.serviceFee = persistedOrders.reduce((sum, order) => sum + Number(order.serviceFee || 0), 0);
+      this.lastOrder.waivedServiceFee = persistedOrders.reduce((sum, order) => sum + Number(order.waivedServiceFee || 0), 0);
+      this.lastOrder.total = persistedOrders.reduce((sum, order) => sum + Number(order.total || 0), 0);
+      this.lastOrder.deliveryType = persistedOrders[0].deliveryType || cart.deliveryType;
+      this.lastOrder.status = aggregateOrderStatus(this.lastOrder.serverOrders.map(order => order.status));
+      this.lastOrder.createdAt = persistedOrders[0].createdAt || this.lastOrder.createdAt;
+      const standardServiceFeeRate = Number(persistedOrders[0].standardServiceFeeRate);
+      this.lastOrder.standardServiceFeeRate = Number.isFinite(standardServiceFeeRate)
+        ? standardServiceFeeRate
+        : cart.getStandardServiceFeeRate();
+      this.lastOrder.subtotalFormatted = cart.formatCurrency(this.lastOrder.subtotal);
+      this.lastOrder.serviceFeeFormatted = cart.formatCurrency(this.lastOrder.serviceFee);
+      this.lastOrder.waivedServiceFeeFormatted = cart.formatCurrency(this.lastOrder.waivedServiceFee);
+      this.lastOrder.totalFormatted = cart.formatCurrency(this.lastOrder.total);
       if (formData.paymentMethod === 'transfer') {
         this.lastOrder.transferPayments = persistedOrders.map(order => ({
           businessId: order.businessId,
           businessName: order.items?.[0]?.product?.businessName || 'Comercio',
           transferAlias: order.transferAlias || '',
           transferAccountHolder: order.transferAccountHolder || '',
-          total: Number(order.total) || 0
+          total: Number(order.merchantPayout) || 0
         }));
       }
+      const serviceFeeRates = new Map(persistedOrders.map(order => [order.businessId, Number(order.serviceFeeRate) || 0]));
+      const summaryCart = Object.create(cart);
+      summaryCart.items = this.lastOrder.items;
+      summaryCart.getSubtotal = () => this.lastOrder.subtotal;
+      summaryCart.getServiceFee = () => this.lastOrder.serviceFee;
+      summaryCart.getWaivedServiceFee = () => this.lastOrder.waivedServiceFee;
+      summaryCart.getTotal = () => this.lastOrder.total;
+      summaryCart.getStandardServiceFeeRate = () => this.lastOrder.standardServiceFeeRate;
+      summaryCart.getEffectiveDeliveryFee = () =>
+        persistedOrders.reduce((sum, order) => sum + Number(order.deliveryFee || 0), 0);
+      summaryCart.getServiceFeeRateForItem = item =>
+        serviceFeeRates.get(item.product.businessId) || 0;
+      this.lastOrder.rawMessage = this.generateWhatsAppMessage(
+        formData,
+        summaryCart,
+        orderId,
+        this.lastOrder.transferPayments || null,
+        this.lastOrder.serviceFee
+      );
+      this.lastOrder.whatsappUrl = this.buildWhatsAppUrl(this.lastOrder.rawMessage);
+      this.lastOrder.whatsappWebUrl = this.buildWhatsAppUrl(this.lastOrder.rawMessage, true);
+      this.lastOrder.proofWhatsappUrl = this.generateReceiptProofUrl(
+        orderId,
+        this.lastOrder.totalFormatted,
+        formData.paymentMethod
+      );
     } catch (error) {
       if (whatsappWindow) whatsappWindow.close();
       throw error;
@@ -385,7 +465,7 @@ Por favor confírmenme el pedido para que el vendedor comience la preparación y
     }
 
     // Navegar la pestaña abierta durante el gesto del usuario tras confirmar el pedido en el servidor.
-    if (whatsappWindow) whatsappWindow.location.href = whatsappUrl;
+    if (whatsappWindow) whatsappWindow.location.href = this.lastOrder.whatsappUrl;
 
     // Limpiar carrito
     cart.clearCart();

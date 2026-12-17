@@ -2,6 +2,25 @@
  * GOD MARKET - APLICACIÓN PRINCIPAL (APP COORDINATOR)
  */
 
+function aggregateOrderStatus(statuses) {
+  const validStatuses = statuses.filter(status =>
+    ['pendiente', 'en_preparacion', 'despachado', 'entregado', 'en_disputa', 'reembolsado', 'disputa_cerrada'].includes(status)
+  );
+  if (validStatuses.length === 0) return 'pendiente';
+  if (validStatuses.includes('en_disputa')) return 'en_disputa';
+
+  const terminalStatuses = ['entregado', 'reembolsado', 'disputa_cerrada'];
+  if (validStatuses.every(status => terminalStatuses.includes(status))) {
+    if (validStatuses.includes('reembolsado')) return 'reembolsado';
+    return validStatuses.every(status => status === 'entregado') ? 'entregado' : 'disputa_cerrada';
+  }
+
+  const progress = { pendiente: 0, en_preparacion: 1, despachado: 2, entregado: 3 };
+  return validStatuses
+    .filter(status => Object.prototype.hasOwnProperty.call(progress, status))
+    .sort((left, right) => progress[left] - progress[right])[0] || 'pendiente';
+}
+
 class GodMarketApp {
   constructor() {
     this.selectedBusiness = 'todos';
@@ -17,6 +36,7 @@ class GodMarketApp {
     }
     this.currentAddress = storedAddr;
     this.userCoords = this.loadUserCoords();
+    this.locationCoordsAddress = localStorage.getItem('godmarket_user_coords_address') || '';
     this.onlyInRange = localStorage.getItem('godmarket_only_in_range') === 'true';
     this.searchQuery = '';
     this.selectedProductForModal = null;
@@ -45,9 +65,15 @@ class GodMarketApp {
     return { lat: -34.42157, lng: -58.73665 };
   }
 
-  saveUserCoords(coords) {
+  saveUserCoords(coords, address = '') {
     this.userCoords = coords;
     localStorage.setItem('godmarket_user_coords', JSON.stringify(coords));
+    this.locationCoordsAddress = address;
+    if (address) {
+      localStorage.setItem('godmarket_user_coords_address', address);
+    } else {
+      localStorage.removeItem('godmarket_user_coords_address');
+    }
   }
 
   async init() {
@@ -69,9 +95,6 @@ class GodMarketApp {
     const inRangeToggle = document.getElementById('toggle-filter-in-range');
     if (inRangeToggle) inRangeToggle.checked = this.onlyInRange;
     this.refreshIcons();
-
-    // Solicitar ubicación real automáticamente al ingresar
-    this.promptRealLocationOnEntry();
 
     // Suscribirse a cambios en el carrito
     window.cartManager.subscribe(() => {
@@ -105,6 +128,7 @@ class GodMarketApp {
     const mercadoPagoEnabled = Boolean(details.mercadoPagoAlias && details.mercadoPagoCvu && details.mercadoPagoAccountHolder);
     const mercadoPagoCard = document.querySelector('.payment-card[data-payment="mercadopago"]');
     if (mercadoPagoCard) mercadoPagoCard.hidden = !mercadoPagoEnabled;
+    this.updateTransferPaymentOption();
 
     const configuredValues = {
       'mp-alias': details.mercadoPagoAlias,
@@ -195,15 +219,18 @@ class GodMarketApp {
     if (!checkout || !cart) return;
 
     const payments = checkout.getTransferPayments(cart);
-    const transferEnabled = payments.length > 0 && payments.every(payment => Boolean(payment.transferAlias.trim()));
+    const platformFeeEnabled = cart.getServiceFee() === 0 || checkout.hasPlatformTransferDetails();
+    const transferEnabled = payments.length > 0 &&
+      payments.every(payment => Boolean(payment.transferAlias.trim())) &&
+      platformFeeEnabled;
     const transferCard = document.querySelector('.payment-card[data-payment="transfer"]');
     if (transferCard) transferCard.hidden = !transferEnabled;
 
     const bankInfo = document.getElementById('bank-transfer-info');
     if (bankInfo) bankInfo.innerHTML = `
       <div class="bank-title">${this.icon('bank', 16)} Datos para transferencia</div>
-      <p class="bank-subtitle">Transferí el importe indicado al alias del comercio correspondiente:</p>
-      ${checkout.renderTransferDetails(payments)}
+      <p class="bank-subtitle">Transferí por separado el neto de cada local y el cargo de servicio de GOD MARKET:</p>
+      ${checkout.renderTransferDetails(payments, cart.getServiceFee())}
     `;
 
     const methodInput = document.getElementById('checkout-payment-method');
@@ -298,14 +325,6 @@ class GodMarketApp {
       this.showToast("App instalada en tu pantalla de inicio", 'success');
     });
 
-    // En celulares, si no se ha instalado ni cerrado el banner, mostrar sugerencia tras unos segundos
-    setTimeout(() => {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      if (!isStandalone && !sessionStorage.getItem('godmarket_pwa_dismissed')) {
-        const installBanner = document.getElementById('pwa-install-pill');
-        if (installBanner) installBanner.style.display = 'flex';
-      }
-    }, 2800);
   }
 
   initAppLaunchSplash() {
@@ -574,6 +593,12 @@ class GodMarketApp {
             if (!firstInvalidField) firstInvalidField = addressInput;
           } else {
             if (addressInput) addressInput.classList.remove('is-invalid');
+            const locationResolved = await this.resolveDeliveryAddress(addressVal);
+            if (!locationResolved) {
+              this.showToast('No pudimos ubicar esa dirección. Marcá el punto exacto en el mapa para verificar la cobertura.', 'warn');
+              if (addressInput) addressInput.focus();
+              return;
+            }
           }
 
           // Validación de Radio de Entrega del Vendedor
@@ -676,7 +701,12 @@ class GodMarketApp {
         } catch (error) {
           console.error('No se pudo confirmar el pedido:', error);
           this.playSound('error');
-          this.showToast(error.message || 'No se pudo confirmar el pedido. Intenta nuevamente.');
+          if (error.code === 'ORDER_TOTAL_CHANGED') {
+            await window.productManager.syncWithBackend();
+            this.showToast('Cambió el precio o el costo de envío. Revisá el carrito actualizado y confirmá de nuevo.', 'warn');
+          } else {
+            this.showToast(error.message || 'No se pudo confirmar el pedido. Intenta nuevamente.');
+          }
         } finally {
           if (submitButton) submitButton.disabled = false;
         }
@@ -739,80 +769,36 @@ class GodMarketApp {
     });
   }
 
-  promptRealLocationOnEntry() {
-    let saved = localStorage.getItem('godmarket_user_address');
-    if (saved === 'Palermo Hollywood, CABA' || saved === 'Palermo Hollywood' || saved === 'Palermo') {
-      localStorage.removeItem('godmarket_user_address');
-      saved = null;
-    }
-
-    if (saved) {
-      this.currentAddress = saved;
-      this.renderLocationBar();
-      return;
-    }
-
-    if (!navigator.geolocation) {
-      this.currentAddress = 'Seleccionar ubicación';
-      this.renderLocationBar();
-      return;
-    }
-
-    // Solicitar permiso de geolocalización real del navegador al ingresar
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = parseFloat(pos.coords.latitude.toFixed(5));
-        const lng = parseFloat(pos.coords.longitude.toFixed(5));
-        this.saveUserCoords({ lat, lng });
-
-        let resolvedAddress = 'Tu ubicación actual';
-        try {
-          const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
-            headers: { 'Accept-Language': 'es' }
-          });
-          const data = await res.json();
-          if (data && data.address) {
-            const addr = data.address;
-            const street = addr.road || addr.pedestrian || addr.street || addr.footway || '';
-            const number = addr.house_number || '';
-            const zone = addr.suburb || addr.neighbourhood || addr.city_district || addr.quarter || addr.city || addr.town || '';
-            if (street && number) {
-              resolvedAddress = `${street} ${number}${zone ? `, ${zone}` : ''}`;
-            } else if (street) {
-              resolvedAddress = `${street}${zone ? `, ${zone}` : ''}`;
-            } else if (zone) {
-              resolvedAddress = zone;
-            } else if (data.display_name) {
-              resolvedAddress = data.display_name.split(',')[0];
-            }
-          }
-        } catch (e) {
-          console.warn('Error al geocodificar dirección:', e);
-        }
-
-        this.currentAddress = resolvedAddress;
-        localStorage.setItem('godmarket_user_address', this.currentAddress);
-        this.renderLocationBar();
-        this.renderStoresCards();
-        this.renderBusinessesSlider();
-        this.renderProducts();
-        this.showToast(`Ubicación detectada: ${this.currentAddress}`, 'success');
-      },
-      (err) => {
-        console.warn('Geolocalización declinada o no disponible:', err);
-        this.currentAddress = 'Seleccionar ubicación';
-        this.renderLocationBar();
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 60000
-      }
-    );
-  }
-
   openAddressModal() {
     this.openModal('address-picker-modal');
+  }
+
+  async resolveDeliveryAddress(address) {
+    if (address === this.locationCoordsAddress) return true;
+
+    try {
+      const query = `${address}, Garín, Partido de Escobar, Buenos Aires, Argentina`;
+      const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`, {
+        headers: { 'Accept-Language': 'es' }
+      });
+      if (!response.ok) throw new Error(`No se pudo ubicar la dirección (${response.status}).`);
+      const results = await response.json();
+      const lat = Number(results[0]?.lat);
+      const lng = Number(results[0]?.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+
+      this.currentAddress = address;
+      this.saveUserCoords({
+        lat: Number(lat.toFixed(5)),
+        lng: Number(lng.toFixed(5))
+      }, address);
+      localStorage.setItem('godmarket_user_address', address);
+      this.renderLocationBar();
+      return true;
+    } catch (error) {
+      console.warn('No se pudo validar la dirección de entrega:', error);
+      return false;
+    }
   }
 
   selectNeighborhood(neighborhood, lat = null, lng = null) {
@@ -821,8 +807,9 @@ class GodMarketApp {
 
     // Si se pasan coordenadas fijas del barrio, guardarlas; si es dirección manual, geocodificar
     if (lat !== null && lng !== null) {
-      this.saveUserCoords({ lat, lng });
+      this.saveUserCoords({ lat, lng }, neighborhood);
     } else if (neighborhood && neighborhood.length >= 3) {
+      this.saveUserCoords(this.userCoords);
       fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(neighborhood + ', Partido de Escobar, Buenos Aires, Argentina')}&limit=1`, {
         headers: { 'Accept-Language': 'es' }
       })
@@ -832,7 +819,10 @@ class GodMarketApp {
             const parsedLat = parseFloat(results[0].lat);
             const parsedLng = parseFloat(results[0].lon);
             if (Number.isFinite(parsedLat) && Number.isFinite(parsedLng)) {
-              this.saveUserCoords({ lat: parseFloat(parsedLat.toFixed(5)), lng: parseFloat(parsedLng.toFixed(5)) });
+              this.saveUserCoords({
+                lat: parseFloat(parsedLat.toFixed(5)),
+                lng: parseFloat(parsedLng.toFixed(5))
+              }, neighborhood);
               this.renderStoresCards();
               this.renderBusinessesSlider();
               this.renderBusinessSpotlight();
@@ -854,7 +844,7 @@ class GodMarketApp {
 
     // Actualizar también campo de dirección en checkout si está vacío
     const addressInput = document.getElementById('cust-address');
-    if (addressInput && !addressInput.value) {
+    if (addressInput) {
       addressInput.value = this.currentAddress;
     }
   }
@@ -870,8 +860,6 @@ class GodMarketApp {
       async (pos) => {
         const lat = parseFloat(pos.coords.latitude.toFixed(5));
         const lng = parseFloat(pos.coords.longitude.toFixed(5));
-        this.saveUserCoords({ lat, lng });
-
         let resolvedAddress = 'Tu ubicación actual';
         try {
           const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`, {
@@ -898,6 +886,7 @@ class GodMarketApp {
         }
 
         this.currentAddress = resolvedAddress;
+        this.saveUserCoords({ lat, lng }, resolvedAddress);
         localStorage.setItem('godmarket_user_address', this.currentAddress);
 
         this.renderLocationBar();
@@ -1059,7 +1048,9 @@ class GodMarketApp {
   showAllStores() {
     this.setBusiness('todos');
     const cafSec = document.getElementById('cafeterias-section') || document.querySelector('.cafeterias-god-section');
-    if (cafSec) cafSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const hasBusinesses = window.productManager.getAllBusinesses().length > 0;
+    const target = hasBusinesses ? cafSec : document.getElementById('products-section-container');
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   filterCafeterias() {
@@ -2014,7 +2005,7 @@ class GodMarketApp {
         }
         transferBox.innerHTML = `
           <div class="ticket-alias-header">${this.icon('bank', 15)} <span>Transferí a cada comercio:</span></div>
-          ${window.checkoutHandler.renderTransferDetails(paymentsToRender)}
+          ${window.checkoutHandler.renderTransferDetails(paymentsToRender, Number(order.serviceFee || 0))}
         `;
       }
       if (mpBox) mpBox.style.display = 'none';
@@ -2185,40 +2176,129 @@ class GodMarketApp {
     this.renderOrdersHistoryList();
     this.openModal('orders-history-modal');
     this.syncOrdersHistoryStatuses();
+    clearInterval(this._ordersHistoryPoll);
+    this._ordersHistoryPoll = setInterval(() => {
+      const modal = document.getElementById('orders-history-modal');
+      if (!document.hidden && modal?.classList.contains('active')) {
+        this.syncOrdersHistoryStatuses();
+      }
+    }, 30000);
   }
 
   async syncOrdersHistoryStatuses() {
+    if (this._ordersHistorySyncing) return false;
     const history = window.checkoutHandler?.getOrderHistory() || [];
-    if (!history.length) return;
+    if (!history.length) return true;
+    this._ordersHistorySyncing = true;
     let updated = false;
+    let successful = true;
 
-    await Promise.all(history.slice(0, 10).map(async (order) => {
-      const targetId = (Array.isArray(order.serverOrderIds) && order.serverOrderIds[0]) || order.orderId;
-      const phone = (order.formData && order.formData.phone) || order.customerPhone || '';
-      if (!targetId || !phone) return;
-      try {
-        const res = await fetch(`/api/orders/${encodeURIComponent(targetId)}/status?phone=${encodeURIComponent(phone)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data && data.success) {
-          if (data.status && order.status !== data.status) {
-            order.status = data.status;
-            updated = true;
-          }
-          if (data.dispute && data.dispute.status && order.disputeStatus !== data.dispute.status) {
-            order.disputeStatus = data.dispute.status;
-            order.disputeResolutionNote = data.dispute.resolutionNote || '';
-            updated = true;
-          }
+    try {
+      const statusResponses = await Promise.all(history.slice(0, 10).map(async order => {
+        const legacyMultiOrder = !Array.isArray(order.serverOrders) &&
+          Array.isArray(order.serverOrderIds) && order.serverOrderIds.length > 1;
+        if (!['pendiente', 'en_preparacion', 'despachado', 'en_disputa'].includes(order.status || 'pendiente') &&
+            !legacyMultiOrder) return null;
+        const phone = (order.formData && order.formData.phone) || order.customerPhone || '';
+        if (!phone) return null;
+
+        if (!Array.isArray(order.serverOrders) || order.serverOrders.length === 0) {
+          const businessNames = new Map();
+          (order.items || []).forEach(item => {
+            const businessId = item.product?.businessId || '';
+            if (!businessNames.has(businessId)) {
+              businessNames.set(businessId, item.product?.businessName || 'Comercio');
+            }
+          });
+          const ids = Array.isArray(order.serverOrderIds) && order.serverOrderIds.length
+            ? order.serverOrderIds
+            : [order.orderId];
+          order.serverOrders = ids.map((id, index) => ({
+            id,
+            businessName: Array.from(businessNames.values())[index] || 'Comercio',
+            status: ids.length === 1 || index === 0 ? order.status || 'pendiente' : 'pendiente',
+            deliveryType: order.deliveryType
+          }));
+          updated = true;
         }
-      } catch (e) {}
-    }));
 
-    if (updated) {
-      try {
-        localStorage.setItem('dulce_orders_history', JSON.stringify(history));
-      } catch (e) {}
-      this.renderOrdersHistoryList();
+        const statusOrderId = order.serverOrders[0]?.id || order.orderId;
+        if (!statusOrderId) return null;
+        try {
+          const response = await fetch(`/api/orders/${encodeURIComponent(statusOrderId)}/status?phone=${encodeURIComponent(phone)}`);
+          if (!response.ok) {
+            successful = false;
+            return null;
+          }
+          const data = await response.json();
+          if (data?.success) {
+            return { order, data };
+          }
+          successful = false;
+          return null;
+        } catch (error) {
+          successful = false;
+          console.warn(`No se pudo actualizar el estado del pedido ${statusOrderId}:`, error);
+          return null;
+        }
+      }));
+
+      statusResponses.filter(Boolean).forEach(({ order, data }) => {
+        const statusUpdates = Array.isArray(data.orders) && data.orders.length
+          ? data.orders
+          : [{ orderId: data.orderId, status: data.status, dispute: data.dispute }];
+        let latestDispute = null;
+        statusUpdates.forEach((statusUpdate, index) => {
+          const serverOrder = order.serverOrders.find(candidate => candidate.id === statusUpdate.orderId) ||
+            (index === 0 ? order.serverOrders[0] : null);
+          if (!serverOrder) return;
+          if (statusUpdate.status && serverOrder.status !== statusUpdate.status) {
+            serverOrder.status = statusUpdate.status;
+            updated = true;
+          }
+          if (statusUpdate.dispute?.status) latestDispute = statusUpdate.dispute;
+        });
+
+        const aggregateStatus = aggregateOrderStatus(order.serverOrders.map(serverOrder => serverOrder.status));
+        if (aggregateStatus !== order.status) {
+          order.status = aggregateStatus;
+          updated = true;
+        }
+        if (latestDispute && (
+          order.disputeStatus !== latestDispute.status ||
+          order.disputeResolutionNote !== (latestDispute.resolutionNote || '')
+        )) {
+          order.disputeStatus = latestDispute.status;
+          order.disputeResolutionNote = latestDispute.resolutionNote || '';
+          updated = true;
+        }
+      });
+
+      if (updated) {
+        try {
+          localStorage.setItem('dulce_orders_history', JSON.stringify(history));
+        } catch (error) {
+          console.warn('No se pudo guardar el estado actualizado del pedido:', error);
+        }
+        this.renderOrdersHistoryList();
+      }
+      return successful;
+    } finally {
+      this._ordersHistorySyncing = false;
+    }
+  }
+
+  async refreshOrdersHistory() {
+    const button = document.getElementById('orders-refresh-button');
+    if (button) button.disabled = true;
+    try {
+      const refreshed = await this.syncOrdersHistoryStatuses();
+      this.showToast(
+        refreshed ? 'Estados de pedidos actualizados.' : 'No se pudieron actualizar todos los pedidos. Revisá tu conexión.',
+        refreshed ? 'success' : 'warn'
+      );
+    } finally {
+      if (button) button.disabled = false;
     }
   }
 
@@ -2259,13 +2339,36 @@ class GodMarketApp {
       const orderStatusLabels = {
         pendiente: { label: 'Pendiente de confirmación', icon: 'clock', color: '#D99B52' },
         en_preparacion: { label: 'En preparación', icon: 'chef', color: '#6FB4D8' },
-        despachado: { label: 'En camino / Listo', icon: 'delivery', color: '#B49EE0' },
+        despachado: { label: order.deliveryType === 'pickup' ? 'Listo para retirar' : 'En camino', icon: 'delivery', color: '#B49EE0' },
         entregado: { label: 'Entregado', icon: 'check-circle', color: '#68B98E' },
         en_disputa: { label: 'En revisión de soporte', icon: 'alert', color: '#DF6B63' },
         reembolsado: { label: 'Reembolsado', icon: 'check-circle', color: '#68B98E' },
         disputa_cerrada: { label: 'Caso cerrado', icon: 'lock', color: '#899E93' }
       };
       const statusMeta = orderStatusLabels[order.status || 'pendiente'] || orderStatusLabels.pendiente;
+      const progressSteps = [
+        'Recibido',
+        'Preparando',
+        order.deliveryType === 'pickup' ? 'Listo para retirar' : 'En camino',
+        order.deliveryType === 'pickup' ? 'Retirado' : 'Entregado'
+      ];
+      const currentProgress = ['pendiente', 'en_preparacion', 'despachado', 'entregado'].indexOf(order.status || 'pendiente');
+      const progressMarkup = currentProgress >= 0
+        ? `<ol class="order-progress" aria-label="Seguimiento del pedido">${progressSteps.map((step, index) => `
+            <li class="order-progress-step ${index < currentProgress || order.status === 'entregado' ? 'is-complete' : ''} ${index === currentProgress && order.status !== 'entregado' ? 'is-current' : ''}">
+              <span>${this.escapeHTML(step)}</span>
+            </li>
+          `).join('')}</ol>`
+        : `<p class="order-progress-note">${order.status === 'en_disputa' ? 'El equipo de GOD MARKET está revisando este pedido.' : this.escapeHTML(statusMeta.label)}</p>`;
+      const fulfillmentMarkup = (order.serverOrders || []).length > 1
+        ? `<div class="order-fulfillment-list">${order.serverOrders.map(serverOrder => {
+            const fulfillmentStatus = orderStatusLabels[serverOrder.status || 'pendiente'] || orderStatusLabels.pendiente;
+            const statusLabel = serverOrder.status === 'despachado' && serverOrder.deliveryType === 'pickup'
+              ? 'Listo para retirar'
+              : fulfillmentStatus.label;
+            return `<div class="order-fulfillment-row"><strong>${this.escapeHTML(serverOrder.businessName || 'Comercio')}</strong><span style="color:${fulfillmentStatus.color}">${this.escapeHTML(statusLabel)}</span></div>`;
+          }).join('')}</div>`
+        : '';
 
       return `
         <div class="order-history-card">
@@ -2288,6 +2391,8 @@ class GodMarketApp {
             <div style="font-size: 0.74rem; color: var(--cream-muted); margin-top: 6px; border-top: 1px dashed var(--border-light); padding-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               ${addressText} · <span class="gm-inline-label">${this.icon('clock', 12)} ${this.escapeHTML(order.formData?.deliveryTime || 'Horario coordinado')}</span>
             </div>
+            ${progressMarkup}
+            ${fulfillmentMarkup}
           </div>
 
           <div class="order-history-footer">
@@ -2314,7 +2419,7 @@ class GodMarketApp {
                 </div>
               ` : `
                 <button type="button" class="btn-dispute" onclick="window.app.openDisputeFlow('${window.app.escapeHTML ? window.app.escapeHTML(order.orderId) : order.orderId}')">
-                  ${this.icon('alert', 14)} <span>El local no respondió</span>
+                  ${this.icon('alert', 14)} <span>Reportar un problema</span>
                 </button>
               `}
             </div>
@@ -2338,7 +2443,6 @@ class GodMarketApp {
   trackOrderWhatsApp(orderId) {
     const order = window.checkoutHandler?.getOrderById(orderId);
     if (!order) return;
-
     const name = order.formData?.fullName || '';
     const text = `Hola GOD MARKET, me comunico por mi pedido #${order.orderId}${name ? ` a nombre de ${name}` : ''}. Muchas gracias.`;
     const url = window.checkoutHandler.buildWhatsAppUrl(text);
@@ -2388,6 +2492,14 @@ class GodMarketApp {
 
     const order = window.checkoutHandler?.getOrderById(orderId);
     if (!order) return;
+    if (reason === 'no_response') {
+      const createdAt = Date.parse(order.createdAt || '');
+      const waitingPeriod = 30 * 60 * 1000;
+      if (order.status !== 'pendiente' || !Number.isFinite(createdAt) || Date.now() - createdAt < waitingPeriod) {
+        this.showToast('Podés reportar falta de respuesta si el pedido sigue pendiente después de 30 minutos.', 'warn');
+        return;
+      }
+    }
 
     const btn = document.getElementById('btn-submit-dispute');
     if (btn) {
@@ -2431,7 +2543,16 @@ class GodMarketApp {
         this.renderOrdersHistoryList();
 
         const name = order.formData?.fullName || '';
-        const waText = 'Hola GOD MARKET, necesito ayuda con mi pedido #' + orderId + (name ? ' a nombre de ' + name : '') + '. El local no respondió mi pedido. ID de caso: ' + (data.dispute?.id || 'N/A') + '. Por favor contáctenme.';
+        const reasonLabels = {
+          no_response: 'El local no confirmó el pedido.',
+          wrong_order: 'Recibí un pedido incorrecto.',
+          quality_issue: 'Tuve un problema con la calidad del producto.',
+          other: 'Necesito ayuda con otro problema.'
+        };
+        const waText = 'Hola GOD MARKET, necesito ayuda con mi pedido #' + orderId +
+          (name ? ' a nombre de ' + name : '') + '. ' +
+          (reasonLabels[reason] || 'Necesito ayuda con mi pedido.') +
+          ' ID de caso: ' + (data.dispute?.id || 'N/A') + '. Por favor contáctenme.';
         const waUrl = window.checkoutHandler.buildWhatsAppUrl(waText);
         window.open(waUrl, '_blank');
 
@@ -2630,6 +2751,10 @@ class GodMarketApp {
   closeModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) modal.classList.remove('active');
+    if (modalId === 'orders-history-modal') {
+      clearInterval(this._ordersHistoryPoll);
+      this._ordersHistoryPoll = null;
+    }
   }
 
   openAdminModalWithPin() {
@@ -2881,6 +3006,15 @@ class GodMarketApp {
         if (addressInput && fullAddress) {
           addressInput.value = fullAddress;
           addressInput.classList.remove('is-invalid');
+        }
+        if (fullAddress) {
+          this.currentAddress = fullAddress;
+          this.saveUserCoords({
+            lat: parseFloat(Number(lat).toFixed(5)),
+            lng: parseFloat(Number(lng).toFixed(5))
+          }, fullAddress);
+          localStorage.setItem('godmarket_user_address', fullAddress);
+          this.renderLocationBar();
         }
         if (zoneInput && zone) {
           zoneInput.value = zone;
