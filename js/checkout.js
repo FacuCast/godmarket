@@ -1,10 +1,10 @@
 /**
  * GOD MARKET - CHECKOUT Y CONSTRUCTOR DE PEDIDO DE WHATSAPP
- * Destinatario de WhatsApp: 1156192616 (Código internacional +54 9 11 5619-2616)
+ * Destinatario de WhatsApp: 1169567843 (Código internacional +54 9 11 6956-7843)
  * Sistema de Número de Orden Automático y Envío de Comprobante (Estilo ByronCode / Perlato)
  */
 
-const WHATSAPP_PHONE = "5491156192616";
+const WHATSAPP_PHONE = "5491169567843";
 
 function formatWhatsAppPhone(phone, fallback = WHATSAPP_PHONE) {
   let digits = String(phone || '').replace(/\D/g, '');

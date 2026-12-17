@@ -78,7 +78,7 @@
   <link rel="stylesheet" href="css/seller-portal.css?v=27.0">
   <link rel="stylesheet" href="css/editorial-ux.css?v=1.2">
   <link rel="stylesheet" href="css/seasonal-themes.css?v=2.0">
-  <link rel="stylesheet" href="css/brand-refinement.css?v=1.0">
+  <link rel="stylesheet" href="css/brand-refinement.css?v=1.1">
 
   <!-- Google Identity Services (GIS SDK oficial) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -108,7 +108,7 @@
         "url": "https://somosgodmarket.com/",
         "logo": "https://somosgodmarket.com/assets/images/godmarket-logo.png",
         "image": "https://somosgodmarket.com/assets/images/og_banner.png",
-        "telephone": "+5491156192616",
+        "telephone": "+5491169567843",
         "priceRange": "$$",
         "servesCuisine": ["Cafetería de Especialidad", "Pastelería", "Desayunos Gourmet", "Brunch", "Healthy Food"],
         "address": {
@@ -303,7 +303,7 @@
           </div>
           <div class="onboarding-field-group">
             <label class="onboarding-label" for="onboard-phone">WhatsApp para Recibir Pedidos *</label>
-            <input type="tel" id="onboard-phone" class="onboarding-input" placeholder="Ej: 5491156192616" required>
+            <input type="tel" id="onboard-phone" class="onboarding-input" placeholder="Ej: 549 11 1234-5678" required>
           </div>
         </div>
 
@@ -584,7 +584,7 @@
           <div class="form-row-2col" style="margin-bottom: 16px;">
             <div>
               <label class="onboarding-label" for="dash-coverage-phone">WhatsApp de Pedidos del Local</label>
-              <input type="tel" id="dash-coverage-phone" class="onboarding-input" maxlength="25" placeholder="Ej: 5491156192616">
+              <input type="tel" id="dash-coverage-phone" class="onboarding-input" maxlength="25" placeholder="Ej: 549 11 1234-5678">
             </div>
             <div>
               <label class="onboarding-label" for="dash-coverage-delivery-fee">Costo de Envío Base ($ ARS)</label>
@@ -713,11 +713,11 @@
       <!-- Desktop Navigation Links -->
       <nav class="desktop-nav-links">
         <button class="desktop-nav-link active" data-desktop-nav="home" onclick="window.app.goHome()">Inicio</button>
-        <button class="desktop-nav-link" data-desktop-nav="cafeterias" onclick="window.app.filterCafeterias()">Cafeterías</button>
+        <button class="desktop-nav-link" data-desktop-nav="cafeterias" onclick="window.app.filterCafeterias()">Locales</button>
         <button class="desktop-nav-link" data-desktop-nav="desayunos" onclick="window.app.setCategory('desayunos')">Desayunos</button>
-        <button class="desktop-nav-link" data-desktop-nav="healthy" onclick="window.app.setCategory('brunch')">Healthy</button>
-        <button class="desktop-nav-link" data-desktop-nav="bebidas" onclick="window.app.setCategory('meriendas')">Café y té</button>
-        <button class="desktop-nav-link" data-desktop-nav="boxes" onclick="window.app.setCategory('boxes')">Boxes regalo</button>
+        <button class="desktop-nav-link" data-desktop-nav="healthy" onclick="window.app.setCategory('brunch')">Brunch</button>
+        <button class="desktop-nav-link" data-desktop-nav="bebidas" onclick="window.app.setCategory('meriendas')">Café</button>
+        <button class="desktop-nav-link" data-desktop-nav="boxes" onclick="window.app.setCategory('boxes')">Boxes</button>
       </nav>
 
       <!-- Desktop Actions: Location, Orders & Seller Portal -->
@@ -851,7 +851,7 @@
             <span data-gm-icon="scale" data-gm-size="17"></span>
             <span>Centro legal y privacidad</span>
           </button>
-          <a href="https://wa.me/5491156192616" target="_blank" class="side-action-btn whatsapp-highlight">
+          <a href="https://wa.me/5491169567843" target="_blank" rel="noopener noreferrer" class="side-action-btn whatsapp-highlight">
             <span data-gm-icon="whatsapp" data-gm-size="17"></span>
             <span>Atención por WhatsApp</span>
           </a>
@@ -960,9 +960,9 @@
         </div>
 
         <div class="gm-footer-right">
-          <a href="https://wa.me/5491156192616" target="_blank" class="gm-footer-whatsapp">
+          <a href="https://wa.me/5491169567843" target="_blank" rel="noopener noreferrer" class="gm-footer-whatsapp">
             <span data-gm-icon="whatsapp" data-gm-size="16"></span>
-            <span>Soporte WhatsApp · 11 5619-2616</span>
+            <span>Soporte WhatsApp · 11 6956-7843</span>
           </a>
 
           <!-- Contador de Visitas en Tiempo Real -->
@@ -1140,11 +1140,11 @@
           <span class="profile-opt-arrow" data-gm-icon="chevron-right" data-gm-size="16"></span>
         </div>
 
-        <a href="https://wa.me/5491156192616?text=Hola%20GOD%20MARKET,%20necesito%20asistencia%20con%20un%20pedido." target="_blank" class="profile-option-card whatsapp-card">
+        <a href="https://wa.me/5491169567843?text=Hola%20GOD%20MARKET,%20necesito%20asistencia%20con%20un%20pedido." target="_blank" rel="noopener noreferrer" class="profile-option-card whatsapp-card">
           <span class="profile-opt-icon" data-gm-icon="whatsapp" data-gm-size="19"></span>
           <div class="profile-opt-info">
             <strong>Soporte oficial por WhatsApp</strong>
-            <span>Atención personalizada · 11 5619-2616</span>
+            <span>Atención personalizada · 11 6956-7843</span>
           </div>
           <span class="profile-opt-arrow" data-gm-icon="chevron-right" data-gm-size="16"></span>
         </a>
@@ -1547,7 +1547,7 @@
         </button>
 
         <p style="text-align: center; font-size: 0.73rem; color: var(--text-muted); margin-top: 10px; line-height: 1.5;">
-          Se generará tu <strong>número de orden</strong> y se abrirá WhatsApp (<strong>11 5619-2616</strong>).<br>
+          Se generará tu <strong>número de orden</strong> y se abrirá WhatsApp (<strong>11 6956-7843</strong>).<br>
           Al confirmar, aceptás los <a href="javascript:void(0)" onclick="window.app.openLegalModal('terminos')" style="color: var(--primary); text-decoration: underline;">Términos y Condiciones</a>, la <a href="javascript:void(0)" onclick="window.app.openLegalModal('privacidad')" style="color: var(--primary); text-decoration: underline;">Política de Privacidad</a> y la <a href="javascript:void(0)" onclick="window.app.openLegalModal('arrepentimiento')" style="color: var(--primary); text-decoration: underline;">Revocación de Compra</a>.
         </p>
       </form>
@@ -1732,9 +1732,9 @@
           <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px;">
             Recordá enviar el comprobante a nuestro WhatsApp:
           </div>
-          <a href="https://wa.me/5491156192616" target="_blank" class="phone-link-pill gm-inline-label">
+          <a href="https://wa.me/5491169567843" target="_blank" rel="noopener noreferrer" class="phone-link-pill gm-inline-label">
             <span data-gm-icon="whatsapp" data-gm-size="15"></span>
-            <strong>+54 9 11 5619-2616</strong>
+            <strong>+54 9 11 6956-7843</strong>
           </a>
         </div>
 
@@ -1963,7 +1963,7 @@
               De conformidad con el artículo 14 de la Ley 25.326, el titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma gratuita a intervalos no inferiores a seis meses.
             </p>
             <p>
-              Para solicitar la actualización, rectificación o eliminación total de sus datos de nuestros registros, el usuario puede comunicarse en cualquier momento a través del canal oficial de WhatsApp <strong>11 5619-2616</strong> o al correo de soporte.
+              Para solicitar la actualización, rectificación o eliminación total de sus datos de nuestros registros, el usuario puede comunicarse en cualquier momento a través del canal oficial de WhatsApp <strong>11 6956-7843</strong> o al correo de soporte.
             </p>
             <div style="background: rgba(14,27,22,0.5); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 0.75rem; color: var(--text-muted);">
               "La Agencia de Acceso a la Información Pública (AAIP), Órgano de Control de la Ley N° 25.326, tiene la atribución de atender las denuncias y reclamos que se interpongan con relación al incumplimiento de las normas sobre protección de datos personales."

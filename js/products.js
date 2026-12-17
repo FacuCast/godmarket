@@ -224,7 +224,7 @@ class ProductManager {
       deliveryRadiusKm: newBusiness.deliveryRadiusKm || 5.0,
       avatar: "store",
       badge: "Nuevo en GOD MARKET",
-      phone: "5491156192616",
+      phone: "",
       ...newBusiness
     };
     const existingIdx = this.businesses.findIndex(b => b.id === business.id);

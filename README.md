@@ -1,6 +1,6 @@
 # 👑 GOD MARKET - Marketplace de Cafeterías de Especialidad & Desayunos Sorpresa
 
-Aplicación web **Mobile-First & PWA** (estilo PedidosYa / Delivery Gourmet) optimizada para celulares y computadoras, con catálogo dinámico, carrito de compras, registro de pedidos, confirmación por **WhatsApp (1156192616)** y subida de imágenes a **Cloudinary**.
+Aplicación web **Mobile-First & PWA** (estilo PedidosYa / Delivery Gourmet) optimizada para celulares y computadoras, con catálogo dinámico, carrito de compras, registro de pedidos, confirmación por **WhatsApp (+54 9 11 6956-7843)** y subida de imágenes a **Cloudinary**.
 
 ---
 
@@ -15,7 +15,7 @@ Aplicación web **Mobile-First & PWA** (estilo PedidosYa / Delivery Gourmet) opt
   - Barra flotante interactiva de carrito en pantalla.
   - Modificador de cantidades, velitas de cumpleaños, dedicatorias personalizadas y notas especiales.
 - 📲 **Confirmación Automática a WhatsApp:**
-  - Genera el detalle del pedido con emojis, desglose de precios, dirección, horario y método de pago, enviándolo directamente a **`1156192616`** (`+54 9 11 5619-2616`).
+  - Genera el detalle del pedido con emojis, desglose de precios, dirección, horario y método de pago, enviándolo directamente al soporte de GOD MARKET por WhatsApp (`+54 9 11 6956-7843`).
 - ☁️ **Soporte de Cloudinary:**
   - Panel para agregar o editar productos subiendo fotos directo a la nube.
   - Modal de configuración para ingresar tus credenciales (`Cloud Name` y `Upload Preset`).

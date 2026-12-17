@@ -124,4 +124,9 @@ test('generates collision-free order numbers across separate devices and formats
   assert.equal(window.formatWhatsAppPhone('11 5544-3322'), '5491155443322');
   assert.equal(window.formatWhatsAppPhone('5491155443322'), '5491155443322');
   assert.equal(window.formatWhatsAppPhone('01155443322'), '5491155443322');
+  assert.equal(window.formatWhatsAppPhone(''), '5491169567843');
+  assert.equal(
+    createCheckout([]).buildWhatsAppUrl('Pedido de prueba'),
+    `https://api.whatsapp.com/send?phone=5491169567843&text=${encodeURIComponent('Pedido de prueba')}`
+  );
 });

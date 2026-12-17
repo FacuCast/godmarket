@@ -1285,6 +1285,14 @@ class GodMarketApp {
     const freeShippingFrom = Number.isFinite(Number(business.freeShippingFrom))
       ? Math.max(0, Number(business.freeShippingFrom))
       : 45000;
+    const businessPhone = String(business.phone || business.whatsapp || '').trim();
+    const canContactBusiness = businessPhone.replace(/\D/g, '').length >= 8;
+    const contactPhone = canContactBusiness
+      ? (window.formatWhatsAppPhone ? window.formatWhatsAppPhone(businessPhone, '') : businessPhone.replace(/\D/g, ''))
+      : '5491169567843';
+    const contactText = canContactBusiness
+      ? `Hola ${business.name}, los contacto desde GOD MARKET por sus propuestas.`
+      : `Hola GOD MARKET, necesito ayuda para contactar a ${business.name}.`;
 
     container.style.display = 'block';
     container.innerHTML = `
@@ -1294,10 +1302,10 @@ class GodMarketApp {
           <div class="store-profile-avatar-wrap">${this.avatarIcon(business.avatar, 24)}</div>
           
           <div class="store-profile-header-actions">
-            <a href="https://wa.me/${window.formatWhatsAppPhone ? window.formatWhatsAppPhone(business.phone || business.whatsapp) : (business.phone || '5491156192616')}?text=${encodeURIComponent(`Hola ${business.name}, los contacto desde GOD MARKET por sus propuestas.`)}" 
-               target="_blank" class="btn-chat-seller">
+            <a href="https://wa.me/${contactPhone}?text=${encodeURIComponent(contactText)}"
+               target="_blank" rel="noopener noreferrer" class="btn-chat-seller">
               ${this.icon('whatsapp', 15)}
-              <span>Hablar con el local</span>
+              <span>${canContactBusiness ? 'Hablar con el local' : 'Contactar soporte'}</span>
             </a>
             <button class="btn-close-store-view gm-inline-label" onclick="window.app.setBusiness('todos')" title="Ver todas las pastelerías">
               ${this.icon('x', 13)}

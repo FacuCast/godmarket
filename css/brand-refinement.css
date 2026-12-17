@@ -291,6 +291,67 @@
   text-shadow: none !important;
 }
 
+@media (min-width: 1024px) and (max-width: 1399px) {
+  .app-header {
+    gap: 10px !important;
+    padding-right: 18px !important;
+    padding-left: 18px !important;
+  }
+
+  .brand-godmarket {
+    flex: 0 0 auto;
+    gap: 7px;
+  }
+
+  .brand-emblem-img {
+    width: 28px;
+    height: 28px;
+  }
+
+  .desktop-nav-links {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: flex-start;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .desktop-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+
+  .desktop-nav-link {
+    flex: 0 0 auto;
+    padding: 8px 7px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+
+  .desktop-header-actions {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+
+  .desktop-location-pill {
+    max-width: 164px;
+    padding: 7px 8px;
+  }
+
+  #desktop-delivery-address {
+    max-width: 118px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-seller-pill {
+    gap: 4px;
+    padding: 7px 9px;
+    font-size: 0.73rem;
+  }
+}
+
 @media (max-width: 380px) {
   #pwa-install-pill.pwa-install-pill {
     gap: 8px;
