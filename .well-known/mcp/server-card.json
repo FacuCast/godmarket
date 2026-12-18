@@ -1,0 +1,49 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
+  "version": "1.0",
+  "protocolVersion": "2025-11-25",
+  "serverInfo": {
+    "name": "godmarket",
+    "title": "GOD MARKET",
+    "version": "1.0.0"
+  },
+  "description": "Servidor MCP de solo lectura para descubrir comercios y productos publicados en GOD MARKET.",
+  "documentationUrl": "https://somosgodmarket.com/",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://somosgodmarket.com/mcp"
+  },
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    {
+      "name": "list_businesses",
+      "title": "Listar comercios",
+      "description": "Devuelve los comercios publicados en GOD MARKET.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_products",
+      "title": "Listar productos",
+      "description": "Devuelve los productos disponibles publicados en GOD MARKET.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

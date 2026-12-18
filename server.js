@@ -9,6 +9,7 @@ require('dotenv').config();
 
 const db = require('./db');
 const uploadHandler = require('./api/upload');
+const { registerMcpRoutes } = require('./mcp-server');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -75,6 +76,20 @@ app.use(helmet({
 app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
+});
+
+app.use((req, res, next) => {
+  if (req.path !== '/mcp' && req.path !== '/.well-known/mcp/server-card.json') {
+    return next();
+  }
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept, MCP-Protocol-Version, MCP-Session-Id, Last-Event-Id',
+    'Access-Control-Expose-Headers': 'MCP-Protocol-Version, MCP-Session-Id'
+  });
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  return next();
 });
 
 app.use(cors({
@@ -145,6 +160,7 @@ app.use((req, res, next) => {
   return express.json({ limit: '1mb' })(req, res, next);
 });
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+registerMcpRoutes(app, db, apiLimiter);
 
 // Helper: Sanitizar texto para mitigar inyecciones XSS
 function sanitizeInput(str, maxLen = 300) {

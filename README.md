@@ -51,6 +51,10 @@ Antes de publicar el sitio:
 
 En producción, el servidor no inicia si `DATABASE_URL` no está configurado o PostgreSQL no es accesible. PostgreSQL/Supabase es la persistencia de producción; el almacenamiento JSON en `./data` solo se permite en desarrollo y sus datos no se importan automáticamente a producción. Las tablas tienen RLS habilitado sin políticas de acceso para `anon`/`authenticated`: solo el backend debe acceder mediante la conexión privada. La aplicación mantiene una caché en memoria y debe ejecutarse como una única instancia Node.js; no escales horizontalmente sin migrar las lecturas a almacenamiento compartido.
 
+## 🤖 Integración MCP
+
+GOD MARKET publica su Server Card en `/.well-known/mcp/server-card.json` y expone el transporte Streamable HTTP en `/mcp`. Los clientes MCP pueden usar las herramientas de solo lectura `list_businesses` y `list_products` para consultar el catálogo público.
+
 ## ☁️ Cómo Conectar Cloudinary
 
 1. Abre la tienda web.
