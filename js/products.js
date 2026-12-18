@@ -31,30 +31,45 @@ class ProductManager {
   constructor() {
     this.businesses = this.loadBusinesses();
     this.products = this.loadProducts();
+    this.syncRetryAttempt = 0;
+    this.syncRetryTimer = null;
+    this.syncInProgress = false;
+    window.addEventListener('online', () => {
+      if (this.syncRetryTimer) {
+        clearTimeout(this.syncRetryTimer);
+        this.syncRetryTimer = null;
+      }
+      this.syncWithBackend();
+    });
     this.syncWithBackend();
   }
 
   async syncWithBackend() {
+    if (this.syncInProgress) return;
+    this.syncInProgress = true;
+
     try {
       const [bizRes, prodRes] = await Promise.all([
         fetch('/api/businesses'),
         fetch('/api/products')
       ]);
-
-      if (bizRes.ok) {
-        const backendBiz = await bizRes.json();
-        if (Array.isArray(backendBiz)) {
-          this.businesses = backendBiz;
-          this.saveBusinesses(this.businesses);
-        }
+      if (!bizRes.ok || !prodRes.ok) {
+        throw new Error(`API no disponible (negocios: ${bizRes.status}, productos: ${prodRes.status}).`);
       }
 
-      if (prodRes.ok) {
-        const backendProd = await prodRes.json();
-        if (Array.isArray(backendProd)) {
-          this.products = backendProd;
-          this.saveProducts(this.products);
-        }
+      const [backendBiz, backendProd] = await Promise.all([bizRes.json(), prodRes.json()]);
+      if (!Array.isArray(backendBiz) || !Array.isArray(backendProd)) {
+        throw new Error('La API devolvió un catálogo con formato no válido.');
+      }
+
+      this.businesses = backendBiz;
+      this.saveBusinesses(this.businesses);
+      this.products = backendProd;
+      this.saveProducts(this.products);
+      this.syncRetryAttempt = 0;
+      if (this.syncRetryTimer) {
+        clearTimeout(this.syncRetryTimer);
+        this.syncRetryTimer = null;
       }
 
       if (window.cartManager && typeof window.cartManager.syncWithCatalog === 'function') {
@@ -71,6 +86,16 @@ class ProductManager {
       }
     } catch (e) {
       console.warn('Sincronización con backend:', e.message);
+      this.syncRetryAttempt = Math.min(this.syncRetryAttempt + 1, 6);
+      const delay = Math.min(30000, 1000 * (2 ** (this.syncRetryAttempt - 1)));
+      if (!this.syncRetryTimer) {
+        this.syncRetryTimer = setTimeout(() => {
+          this.syncRetryTimer = null;
+          this.syncWithBackend();
+        }, delay);
+      }
+    } finally {
+      this.syncInProgress = false;
     }
   }
 
