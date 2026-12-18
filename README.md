@@ -55,6 +55,8 @@ En producción, el servidor no inicia si `DATABASE_URL` no está configurado o P
 
 GOD MARKET publica su Server Card en `/.well-known/mcp/server-card.json` y expone el transporte Streamable HTTP en `/mcp`. Los clientes MCP pueden usar las herramientas de solo lectura `list_businesses` y `list_products` para consultar el catálogo público.
 
+La página de inicio también tiene una versión Markdown en [index.md](./index.md): se sirve al solicitar `/` con `Accept: text/markdown`; las solicitudes normales siguen recibiendo HTML.
+
 ## ☁️ Cómo Conectar Cloudinary
 
 1. Abre la tienda web.

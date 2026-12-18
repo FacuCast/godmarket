@@ -1,0 +1,26 @@
+# GOD MARKET
+
+> GOD MARKET es un marketplace de cafeterías de especialidad, pastelerías y desayunos sorpresa de Garín y alrededores, en Buenos Aires, Argentina. Los clientes pueden explorar comercios y productos, elegir envío o retiro y coordinar sus pedidos por WhatsApp. Los comercios pueden registrarse y publicar sus productos.
+
+## Páginas principales
+
+- [Inicio y marketplace](https://somosgodmarket.com/): tienda y búsqueda de comercios y productos.
+- [Catálogo de productos](https://somosgodmarket.com/#products-section-container): productos disponibles publicados por los comercios.
+- [Comercios](https://somosgodmarket.com/#businesses-slider): cafeterías y pastelerías participantes.
+- [Portal de comercios](https://somosgodmarket.com/#vendedor): acceso, registro y gestión del catálogo para vendedores.
+- [Sobre GOD MARKET](https://somosgodmarket.com/sobre-nosotros.html): información sobre la plataforma y su rol.
+- [Contacto](https://somosgodmarket.com/contacto.html): canal de atención por WhatsApp.
+- [Términos y condiciones](https://somosgodmarket.com/terminos.html): condiciones de uso y responsabilidades.
+
+## Catálogo e integraciones
+
+- [API pública de comercios](https://somosgodmarket.com/api/businesses): listado de comercios publicados.
+- [API pública de productos](https://somosgodmarket.com/api/products): listado de productos disponibles.
+- [MCP Server Card](https://somosgodmarket.com/.well-known/mcp/server-card.json): identidad, transporte y capacidades MCP.
+- [MCP Streamable HTTP](https://somosgodmarket.com/mcp): herramientas de solo lectura `list_businesses` y `list_products`.
+
+## Información
+
+- El idioma principal del sitio es español (Argentina).
+- Los precios se muestran en pesos argentinos.
+- La disponibilidad, el envío y el retiro dependen de cada comercio.

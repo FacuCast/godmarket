@@ -1497,23 +1497,42 @@ app.use('/assets', express.static(path.join(__dirname, 'assets'), { dotfiles: 'i
 // C. Archivos estáticos puntuales del cliente web y SEO (soporta / y // accidentales)
 app.get('/manifest.json', (req, res) => res.sendFile(path.join(__dirname, 'manifest.json')));
 app.get(/^\/+robots\.txt$/, (req, res) => res.type('text/plain').sendFile(path.join(__dirname, 'robots.txt')));
+app.get('/llms.txt', (req, res) => res.type('text/plain').sendFile(path.join(__dirname, 'llms.txt')));
 app.get(/^\/+sitemap\.xml$/, (req, res) => res.type('application/xml').sendFile(path.join(__dirname, 'sitemap.xml')));
 app.get(/^\/+google6a93c74b42453c48\.html$/, (req, res) => res.sendFile(path.join(__dirname, 'google6a93c74b42453c48.html')));
 app.get('/sw.js', (req, res) => res.sendFile(path.join(__dirname, 'sw.js')));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'favicon.ico')));
 app.get('/flyer.html', (req, res) => res.sendFile(path.join(__dirname, 'flyer.html')));
 app.get('/godmarket-qr.html', (req, res) => res.sendFile(path.join(__dirname, 'godmarket-qr.html')));
-app.get(['/', '/index.html'], (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/sobre-nosotros.html', (req, res) => res.sendFile(path.join(__dirname, 'sobre-nosotros.html')));
+app.get('/contacto.html', (req, res) => res.sendFile(path.join(__dirname, 'contacto.html')));
+app.get('/terminos.html', (req, res) => res.sendFile(path.join(__dirname, 'terminos.html')));
+app.get(['/', '/index.html'], (req, res, next) => {
+  res.vary('Accept');
+  res.set('Link', [
+    '<https://somosgodmarket.com/llms.txt>; rel="describedby"; type="text/plain"',
+    '<https://somosgodmarket.com/>; rel="alternate"; type="text/markdown"'
+  ].join(', '));
+  const acceptHeader = req.get('Accept') || '';
+  const explicitlyAcceptsMarkdown = /(?:^|,)\s*text\/markdown(?:\s*;|,|$)/i.test(acceptHeader);
+  if (explicitlyAcceptsMarkdown &&
+      req.accepts(['text/markdown', 'text/html']) === 'text/markdown') {
+    return res.sendFile(path.join(__dirname, 'index.md'), {
+      headers: { 'Content-Type': 'text/markdown; charset=utf-8' }
+    });
+  }
+  return res.sendFile(path.join(__dirname, 'index.html'));
+});
 
-// D. SPA Fallback (solo para rutas web limpias o peticiones HTML, nunca para archivos inexistentes)
+// D. Responder 404 cuando no coincide ninguna ruta pública
 app.get('*', (req, res) => {
-  if (req.path === '/index.html') {
-    return res.sendFile(path.join(__dirname, 'index.html'));
+  if (req.path === '/api' || req.path.startsWith('/api/')) {
+    return res.status(404).json({ error: 'Ruta no encontrada.' });
   }
   if (req.path.includes('.')) {
     return res.status(404).json({ error: 'Recurso no encontrado.' });
   }
-  res.sendFile(path.join(__dirname, 'index.html'));
+  return res.status(404).sendFile(path.join(__dirname, '404.html'));
 });
 
 // Iniciar Servidor

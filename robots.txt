@@ -1,4 +1,5 @@
 # robots.txt para GOD MARKET (https://somosgodmarket.com)
+Content-Signal: search=yes, ai-train=no
 User-agent: *
 Allow: /
 Disallow: /api/

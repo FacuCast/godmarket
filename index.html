@@ -93,8 +93,11 @@
         "@id": "https://somosgodmarket.com/#website",
         "url": "https://somosgodmarket.com/",
         "name": "GOD MARKET",
-        "description": "Cafeterías, pastelerías y desayunos de Garín y alrededores.",
+        "description": "Plataforma digital que conecta clientes con cafeterías y pastelerías de Garín y alrededores.",
         "inLanguage": "es",
+        "publisher": {
+          "@id": "https://somosgodmarket.com/#organization"
+        },
         "potentialAction": {
           "@type": "SearchAction",
           "target": "https://somosgodmarket.com/?s={search_term_string}",
@@ -102,34 +105,99 @@
         }
       },
       {
-        "@type": "FoodEstablishment",
+        "@type": "WebPage",
+        "@id": "https://somosgodmarket.com/#webpage",
+        "url": "https://somosgodmarket.com/",
+        "name": "GOD MARKET | Marketplace gastronómico de Garín",
+        "description": "Explorá cafeterías, pastelerías y productos disponibles en Garín y alrededores.",
+        "inLanguage": "es-AR",
+        "isPartOf": {
+          "@id": "https://somosgodmarket.com/#website"
+        },
+        "about": {
+          "@id": "https://somosgodmarket.com/#organization"
+        },
+        "mainEntity": {
+          "@id": "https://somosgodmarket.com/#marketplace-service"
+        }
+      },
+      {
+        "@type": "Organization",
         "@id": "https://somosgodmarket.com/#organization",
         "name": "GOD MARKET",
         "url": "https://somosgodmarket.com/",
+        "description": "Plataforma tecnológica de intermediación que conecta clientes con comercios gastronómicos asociados de Garín y alrededores. Los productos y su elaboración son responsabilidad de cada comercio.",
         "logo": "https://somosgodmarket.com/assets/images/godmarket-logo.png",
         "image": "https://somosgodmarket.com/assets/images/og_banner.png",
+        "sameAs": [
+          "https://wa.me/5491169567843"
+        ],
         "telephone": "+5491169567843",
-        "priceRange": "$$",
-        "servesCuisine": ["Cafetería de Especialidad", "Pastelería", "Desayunos Gourmet", "Brunch", "Healthy Food"],
-        "address": {
-          "@type": "PostalAddress",
-          "addressLocality": "Garín",
-          "addressRegion": "Buenos Aires",
-          "addressCountry": "AR"
-        },
-        "geo": {
-          "@type": "GeoCoordinates",
-          "latitude": -34.42157,
-          "longitude": -58.73665
+        "contactPoint": {
+          "@type": "ContactPoint",
+          "telephone": "+5491169567843",
+          "contactType": "customer support",
+          "url": "https://wa.me/5491169567843",
+          "availableLanguage": ["Spanish"]
         },
         "areaServed": [
           {
-            "@type": "AdministrativeArea",
-            "name": "Garín y alrededores"
+            "@type": "Place",
+            "name": "Garín y alrededores, Buenos Aires, Argentina"
           },
           {
             "@type": "AdministrativeArea",
             "name": "Partido de Escobar"
+          }
+        ]
+      },
+      {
+        "@type": "Service",
+        "@id": "https://somosgodmarket.com/#marketplace-service",
+        "name": "Marketplace gastronómico GOD MARKET",
+        "serviceType": "Plataforma digital de intermediación entre clientes y comercios gastronómicos",
+        "description": "Permite descubrir comercios asociados, consultar sus productos y coordinar pedidos directamente con cada local.",
+        "url": "https://somosgodmarket.com/",
+        "provider": {
+          "@id": "https://somosgodmarket.com/#organization"
+        },
+        "areaServed": [
+          {
+            "@type": "Place",
+            "name": "Garín y alrededores, Buenos Aires, Argentina"
+          },
+          {
+            "@type": "AdministrativeArea",
+            "name": "Partido de Escobar"
+          }
+        ],
+        "audience": {
+          "@type": "Audience",
+          "audienceType": "Clientes y comercios gastronómicos"
+        }
+      },
+      {
+        "@type": "ItemList",
+        "@id": "https://somosgodmarket.com/#main-sections",
+        "name": "Secciones principales de GOD MARKET",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Catálogo de productos",
+            "url": "https://somosgodmarket.com/#products-section-container"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Comercios",
+            "url": "https://somosgodmarket.com/#businesses-slider"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "Portal de comercios",
+            "url": "https://somosgodmarket.com/#vendedor"
           }
         ]
       }
@@ -977,6 +1045,12 @@
           </div>
         </div>
       </div>
+
+      <nav class="footer-legal-links-grid footer-public-pages" aria-label="Información del sitio" style="margin-bottom: 12px;">
+        <a class="footer-legal-link" href="/sobre-nosotros.html">Sobre GOD MARKET</a>
+        <a class="footer-legal-link" href="/contacto.html">Contacto</a>
+        <a class="footer-legal-link" href="/terminos.html">Términos y Condiciones</a>
+      </nav>
 
       <!-- Enlaces Legales & Regulatorios Oficiales -->
       <div class="footer-legal-links-grid" style="margin-bottom: 16px;">

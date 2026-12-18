@@ -1911,6 +1911,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  text-decoration: none;
 }
 
 .footer-legal-link:hover {
