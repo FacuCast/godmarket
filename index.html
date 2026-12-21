@@ -75,10 +75,10 @@
   <link rel="stylesheet" href="css/components.css?v=28.0">
   <link rel="stylesheet" href="css/responsive.css?v=24.0">
   <link rel="stylesheet" href="css/mejoras-premium.css?v=20.0">
-  <link rel="stylesheet" href="css/seller-portal.css?v=27.0">
+  <link rel="stylesheet" href="css/seller-portal.css?v=29.0">
   <link rel="stylesheet" href="css/editorial-ux.css?v=1.2">
   <link rel="stylesheet" href="css/seasonal-themes.css?v=2.0">
-  <link rel="stylesheet" href="css/brand-refinement.css?v=1.1">
+  <link rel="stylesheet" href="css/brand-refinement.css?v=2.1">
 
   <!-- Google Identity Services (GIS SDK oficial) -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -283,14 +283,39 @@
       <button type="button" class="sheet-close-btn" style="position: absolute; top: 16px; right: 16px;" onclick="window.sellerPortal.chooseRole('cliente')" title="Cerrar y volver a la tienda" aria-label="Cerrar"><span data-gm-icon="x" data-gm-size="16"></span></button>
       <div class="role-modal-badge" style="margin-bottom: 12px;">
         <span data-gm-icon="store" data-gm-size="14"></span>
-        <span>Portal Negocios y Cafeterías</span>
+        <span>Portal de Desayunos, Cafeterías y Pastelerías</span>
       </div>
       <div class="role-modal-title" role="heading" aria-level="2" style="font-size: 1.7rem; margin-bottom: 8px;">
-        Acceso para <span>Vendedores</span>
+        Vendé tus desayunos en <span>GOD MARKET</span>
       </div>
-      <p style="font-size: 0.86rem; color: var(--cream-muted); margin-bottom: 22px; line-height: 1.5;">
-        Iniciá sesión con tu cuenta de Google para gestionar tu local, publicar tus propuestas y recibir pedidos en tu WhatsApp.
+      <p style="font-size: 0.86rem; color: var(--cream-muted); margin-bottom: 18px; line-height: 1.5;">
+        Creá tu vidriera digital, publicá tus combos y recibí pedidos organizados en tu panel y en tu WhatsApp, conservando el 100% de tu precio habitual.
       </p>
+
+      <!-- Value Proposition Strip (estilo PedidosYa Partner / Tiendanube) -->
+      <div class="seller-auth-steps">
+        <div class="seller-auth-step">
+          <span class="seller-auth-step-num">1</span>
+          <div>
+            <strong>Registrá tu local en 2 min</strong>
+            <span>Nombre, horario, radio de envío y alias.</span>
+          </div>
+        </div>
+        <div class="seller-auth-step">
+          <span class="seller-auth-step-num">2</span>
+          <div>
+            <strong>Cargá tus desayunos con foto</strong>
+            <span>Agregá opciones de infusión, precios y pausá stock en 1 clic.</span>
+          </div>
+        </div>
+        <div class="seller-auth-step">
+          <span class="seller-auth-step-num">3</span>
+          <div>
+            <strong>Recibí pedidos listos para preparar</strong>
+            <span>Con fecha, franja horaria, tarjeta dedicatoria y contacto directo.</span>
+          </div>
+        </div>
+      </div>
 
       <!-- Banner Programa Cafeterías Fundadoras (Primer Mes 0% Servicio) -->
       <div id="promo-slots-auth-banner" class="founding-promo-callout">
@@ -342,139 +367,239 @@
 
       <div class="role-modal-badge" style="margin-bottom: 10px;">
         <span data-gm-icon="store" data-gm-size="14"></span>
-        <span>Alta de comercio</span>
+        <span>Alta de comercio · 3 pasos simples</span>
       </div>
       <div class="role-modal-title" role="heading" aria-level="2" style="font-size: 1.6rem; margin-bottom: 6px;">
-        Configurá tu <span>Pastelería</span>
+        Configurá tu <span>Local de Desayunos</span>
       </div>
-      <p style="font-size: 0.86rem; color: var(--cream-muted); margin-bottom: 22px; line-height: 1.45;">
-        Hola <strong id="onboarding-welcome-name" style="color: var(--primary);">pastelero/a</strong>, completá la información de tu negocio para activar tu local en el marketplace.
+      <p style="font-size: 0.86rem; color: var(--cream-muted); margin-bottom: 16px; line-height: 1.45;">
+        Hola <strong id="onboarding-welcome-name" style="color: var(--primary);">emprendedor/a</strong>, completá estos 3 pasos rápidos para abrir tu tienda en el marketplace.
       </p>
+
+      <!-- Barra de Progreso de 3 Pasos (Progressive Disclosure estilo PedidosYa / Rappi Partner) -->
+      <div class="onboarding-stepper" role="tablist" aria-label="Pasos de alta de comercio">
+        <button type="button" class="onboarding-step-pill active" data-onboard-step-btn="1" onclick="window.sellerPortal.goToOnboardingStep(1)">
+          <span class="step-dot">1</span>
+          <span>Tu negocio</span>
+        </button>
+        <div class="onboarding-step-line"></div>
+        <button type="button" class="onboarding-step-pill" data-onboard-step-btn="2" onclick="window.sellerPortal.goToOnboardingStep(2)">
+          <span class="step-dot">2</span>
+          <span>Envíos y horarios</span>
+        </button>
+        <div class="onboarding-step-line"></div>
+        <button type="button" class="onboarding-step-pill" data-onboard-step-btn="3" onclick="window.sellerPortal.goToOnboardingStep(3)">
+          <span class="step-dot">3</span>
+          <span>Cobros y portada</span>
+        </button>
+      </div>
 
       <div id="promo-slots-onboard-banner" class="founding-promo-callout" style="margin-bottom: 18px;">
         <div class="founding-promo-badge"><span data-gm-icon="award" data-gm-size="13"></span> 30 DÍAS CON 0% SERVICIO (20% BONIFICADO)</div>
         <div class="founding-promo-text">
-          <strong>No perdés días por registrarte hoy.</strong> Podés crear tu perfil ahora con tranquilidad: el contador de <strong>30 días sin el 20% de servicio para tus compradores</strong> arrancará recién cuando publiques tu primer combo o producto con foto.
+          <strong>No perdés días por registrarte hoy.</strong> Podés crear tu perfil ahora con tranquilidad: el contador de <strong>30 días sin el 20% de servicio para tus compradores</strong> arrancará recién cuando publiques tu primer desayuno con foto.
         </div>
       </div>
 
-      <form id="seller-onboarding-form">
-        <div class="onboarding-field-group">
-          <label class="onboarding-label" for="onboard-biz-name">Nombre de tu Pastelería / Negocio *</label>
-          <input type="text" id="onboard-biz-name" class="onboarding-input" placeholder="Ej: Café de Especialidad & Bistro" required>
-        </div>
-
-        <div class="form-row-2col">
+      <form id="seller-onboarding-form" novalidate>
+        <!-- PASO 1: IDENTIDAD DEL NEGOCIO -->
+        <div class="onboarding-step-pane active" data-onboard-step="1">
           <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-neighborhood">Barrio / Zona *</label>
-            <input type="text" id="onboard-neighborhood" class="onboarding-input" placeholder="Ej: Garín" required>
+            <label class="onboarding-label" for="onboard-biz-name">Nombre de tu Local / Emprendimiento *</label>
+            <input type="text" id="onboard-biz-name" class="onboarding-input" placeholder="Ej: Desayunos del Parque · Café & Boxes" required>
           </div>
-          <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-phone">WhatsApp para Recibir Pedidos *</label>
-            <input type="tel" id="onboard-phone" class="onboarding-input" placeholder="Ej: 549 11 1234-5678" required>
+
+          <div class="form-row-2col">
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-neighborhood">Barrio / Zona *</label>
+              <input type="text" id="onboard-neighborhood" class="onboarding-input" placeholder="Ej: Garín" required>
+            </div>
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-phone">WhatsApp para Recibir Pedidos *</label>
+              <input type="tel" id="onboard-phone" class="onboarding-input" placeholder="Ej: 11 5544-3322" required>
+            </div>
           </div>
-        </div>
 
-        <div class="onboarding-field-group">
-          <label class="onboarding-label" for="onboard-address">Dirección física o punto de retiro</label>
-          <input type="text" id="onboard-address" class="onboarding-input" placeholder="Calle y altura en Garín">
-        </div>
+          <div class="form-row-2col">
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-avatar">Rubro / Emblema del Local</label>
+              <select id="onboard-avatar" class="onboarding-select">
+                <option value="boxes">Desayunos sorpresa y boxes de regalo</option>
+                <option value="coffee">Cafetería de especialidad</option>
+                <option value="croissant">Boulangerie y croissants</option>
+                <option value="patisserie">Pastelería fina y tortas</option>
+                <option value="healthy">Brunch saludable y natural</option>
+                <option value="cookies">Cookies artesanales y meriendas</option>
+              </select>
+            </div>
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-tagline">Especialidad o Eslogan</label>
+              <input type="text" id="onboard-tagline" class="onboarding-input" placeholder="Ej: Desayunos artesanales y boxes sorpresa">
+            </div>
+          </div>
 
-        <!-- Selector interactivo de Ubicación y Radio Circular de Envíos -->
-        <div class="onboarding-field-group">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <label class="onboarding-label gm-inline-label" style="margin-bottom: 0;"><span data-gm-icon="map-pin" data-gm-size="15"></span> Ubicación en el mapa y radio de entrega</label>
-            <button type="button" class="btn-map-gps" onclick="window.sellerPortal.detectOnboardingLocationGPS()" title="Ubicar con GPS del dispositivo">
-              <span data-gm-icon="gps" data-gm-size="14"></span>
-              <span>Mi GPS</span>
+          <div class="onboarding-step-footer">
+            <button type="button" onclick="window.sellerPortal.cancelOnboardingAndGoBack()" class="btn-onboarding-cancel gm-inline-label">
+              <span data-gm-icon="arrow-left" data-gm-size="15"></span>
+              <span>Volver a la tienda</span>
+            </button>
+            <button type="button" class="onboarding-submit-btn gm-inline-label" style="margin-top: 0;" onclick="window.sellerPortal.nextOnboardingStep(1)">
+              <span>Siguiente: Envíos y horarios</span>
+              <span data-gm-icon="arrow-right" data-gm-size="15"></span>
             </button>
           </div>
-          <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 8px;">
-            Hacé clic en el mapa o arrastrá el marcador para ubicar tu local. Los clientes verán si llegan tus envíos según este círculo de cobertura.
-          </p>
+        </div>
 
-          <!-- Contenedor del Mapa Leaflet para Vendedor -->
-          <div id="onboard-radius-map" class="seller-map-container" style="height: 220px; border-radius: 12px; border: 1px solid rgba(244,239,230,0.14); margin-bottom: 12px; z-index: 1;"></div>
+        <!-- PASO 2: UBICACIÓN, ENVÍOS Y HORARIOS -->
+        <div class="onboarding-step-pane" data-onboard-step="2">
+          <div class="onboarding-field-group">
+            <label class="onboarding-label" for="onboard-address">Dirección física o punto de retiro</label>
+            <input type="text" id="onboard-address" class="onboarding-input" placeholder="Calle y altura (ej: Belgrano 450, Garín)">
+          </div>
 
-          <!-- Control de Radio Circular -->
-          <div class="radius-control-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-size: 0.82rem; color: var(--cream); font-weight: 600;">Radio de alcance para envíos propios:</span>
-              <span id="onboard-radius-val" class="radius-val-badge">5.0 km</span>
+          <!-- Selector interactivo de Ubicación y Radio Circular de Envíos -->
+          <div class="onboarding-field-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <label class="onboarding-label gm-inline-label" style="margin-bottom: 0;"><span data-gm-icon="map-pin" data-gm-size="15"></span> Ubicación en el mapa y radio de entrega</label>
+              <button type="button" class="btn-map-gps" onclick="window.sellerPortal.detectOnboardingLocationGPS()" title="Ubicar con GPS del dispositivo">
+                <span data-gm-icon="gps" data-gm-size="14"></span>
+                <span>Mi GPS</span>
+              </button>
             </div>
-            <input type="range" id="onboard-radius-slider" min="1" max="15" step="0.5" value="5.0" class="gold-range-slider" oninput="window.sellerPortal.updateOnboardingRadius(parseFloat(this.value))">
-            
-            <div class="radius-presets-row">
-              <button type="button" class="radius-chip" onclick="window.sellerPortal.updateOnboardingRadius(3.0)">3 km (Zona)</button>
-              <button type="button" class="radius-chip active" onclick="window.sellerPortal.updateOnboardingRadius(5.0)">5 km (Estándar)</button>
-              <button type="button" class="radius-chip" onclick="window.sellerPortal.updateOnboardingRadius(8.0)">8 km (Media)</button>
-              <button type="button" class="radius-chip" onclick="window.sellerPortal.updateOnboardingRadius(12.0)">12 km (Amplia)</button>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 8px;">
+              Hacé clic en el mapa o arrastrá el marcador para ubicar tu local. Los compradores verán si llegás a su zona.
+            </p>
+
+            <div id="onboard-radius-map" class="seller-map-container" style="height: 210px; border-radius: 12px; border: 1px solid rgba(244,239,230,0.14); margin-bottom: 12px; z-index: 1;"></div>
+
+            <div class="radius-control-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 0.82rem; color: var(--cream); font-weight: 600;">Radio de alcance para envíos propios:</span>
+                <span id="onboard-radius-val" class="radius-val-badge">5.0 km</span>
+              </div>
+              <input type="range" id="onboard-radius-slider" min="1" max="15" step="0.5" value="5.0" class="gold-range-slider" oninput="window.sellerPortal.updateOnboardingRadius(parseFloat(this.value))">
+              
+              <div class="radius-presets-row">
+                <button type="button" class="radius-chip" onclick="window.sellerPortal.updateOnboardingRadius(3.0)">3 km (Zona)</button>
+                <button type="button" class="radius-chip active" onclick="window.sellerPortal.updateOnboardingRadius(5.0)">5 km (Estándar)</button>
+                <button type="button" class="radius-chip" onclick="window.sellerPortal.updateOnboardingRadius(8.0)">8 km (Media)</button>
+                <button type="button" class="radius-chip" onclick="window.sellerPortal.updateOnboardingRadius(12.0)">12 km (Amplia)</button>
+              </div>
+            </div>
+
+            <input type="hidden" id="onboard-lat" value="-34.42157">
+            <input type="hidden" id="onboard-lng" value="-58.73665">
+            <input type="hidden" id="onboard-radius" value="5.0">
+          </div>
+
+          <div class="form-row-2col">
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-schedule">Horario de atención *</label>
+              <input type="text" id="onboard-schedule" class="onboarding-input" placeholder="Ej: Lun a dom · 07:30 a 19:30 hs" value="08:00 - 20:00 hs" required>
+            </div>
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-delivery-time">Demora estimada de entrega *</label>
+              <input type="text" id="onboard-delivery-time" class="onboarding-input" maxlength="40" placeholder="Ej: 30-45 min" value="30-45 min" required>
             </div>
           </div>
 
-          <input type="hidden" id="onboard-lat" value="-34.42157">
-          <input type="hidden" id="onboard-lng" value="-58.73665">
-          <input type="hidden" id="onboard-radius" value="5.0">
-        </div>
-
-        <div class="onboarding-field-group">
-          <label class="onboarding-label" for="onboard-tagline">Especialidad o Eslogan del Local</label>
-          <input type="text" id="onboard-tagline" class="onboarding-input" placeholder="Ej: Especialistas en tortas húmedas, desayunos y boxes de té">
-        </div>
-
-        <div class="form-row-3col">
-          <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-schedule">Horario de atención *</label>
-            <input type="text" id="onboard-schedule" class="onboarding-input" placeholder="Ej: Lun a sáb · 9 a 18 hs" required>
+          <div class="form-row-2col">
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-delivery-fee">Costo base de envío ($ ARS) *</label>
+              <input type="number" id="onboard-delivery-fee" class="onboarding-input" min="0" max="100000" step="100" placeholder="Ej: 1500 (o 0 sin cargo)" value="1500" required>
+            </div>
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-free-shipping">Envío gratis desde ($ ARS)</label>
+              <input type="number" id="onboard-free-shipping" class="onboarding-input" min="0" max="1000000" step="500" placeholder="Ej: 35000 (0 = siempre gratis)" value="45000">
+            </div>
           </div>
-          <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-delivery-fee">Costo base de envío ($) *</label>
-            <input type="number" id="onboard-delivery-fee" class="onboarding-input" min="0" max="100000" step="100" placeholder="Ej: 1500 (o 0 si es sin cargo)" required>
+
+          <div class="form-row-2col">
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-cutoff-hour">Horario de corte para mañana (opcional)</label>
+              <select id="onboard-cutoff-hour" class="onboarding-select">
+                <option value="">Sin horario de corte</option>
+                <option value="18">Hasta las 18:00 hs</option>
+                <option value="19">Hasta las 19:00 hs</option>
+                <option value="20" selected>Hasta las 20:00 hs</option>
+                <option value="21">Hasta las 21:00 hs</option>
+                <option value="22">Hasta las 22:00 hs</option>
+              </select>
+            </div>
+            <div class="onboarding-field-group">
+              <label class="onboarding-label" for="onboard-daily-limit">Cupo máximo de pedidos por día</label>
+              <input type="number" id="onboard-daily-limit" class="onboarding-input" min="0" max="500" step="1" placeholder="Ej: 15 (0 = sin límite)" value="0">
+            </div>
           </div>
-          <div class="onboarding-field-group">
-            <label class="onboarding-label" for="onboard-delivery-time">Demora estimada de entrega *</label>
-            <input type="text" id="onboard-delivery-time" class="onboarding-input" maxlength="40" placeholder="Ej: 40-60 min" required>
+
+          <div class="gm-checkbox-row" style="margin-bottom: 14px;">
+            <input type="checkbox" id="onboard-accepts-scheduled" checked>
+            <label for="onboard-accepts-scheduled">
+              <span data-gm-icon="calendar" data-gm-size="15" style="color: var(--primary);"></span>
+              <span>Acepto pedidos programados para desayunos de mañana y fechas especiales</span>
+            </label>
+          </div>
+
+          <div class="onboarding-step-footer">
+            <button type="button" class="btn-onboarding-cancel gm-inline-label" onclick="window.sellerPortal.goToOnboardingStep(1)">
+              <span data-gm-icon="arrow-left" data-gm-size="15"></span>
+              <span>Paso anterior</span>
+            </button>
+            <button type="button" class="onboarding-submit-btn gm-inline-label" style="margin-top: 0;" onclick="window.sellerPortal.nextOnboardingStep(2)">
+              <span>Siguiente: Cobros y portada</span>
+              <span data-gm-icon="arrow-right" data-gm-size="15"></span>
+            </button>
           </div>
         </div>
 
-        <div class="onboarding-field-group">
-          <label class="onboarding-label" for="onboard-avatar">Rubro / Emblema del Local</label>
-          <select id="onboard-avatar" class="onboarding-select">
-            <option value="patisserie">Pastelería fina y tortas</option>
-            <option value="coffee">Cafetería de especialidad</option>
-            <option value="croissant">Boulangerie y croissants</option>
-            <option value="healthy">Brunch saludable y natural</option>
-            <option value="boxes">Boxes de regalo y sorpresa</option>
-            <option value="cookies">Cookies artesanales y dulces</option>
-          </select>
-        </div>
+        <!-- PASO 3: COBROS, PRESENTACIÓN Y PORTADA -->
+        <div class="onboarding-step-pane" data-onboard-step="3">
+          <div class="onboarding-field-group">
+            <label class="onboarding-label" for="onboard-transfer-alias">Alias para recibir transferencias de tus ventas</label>
+            <input type="text" id="onboard-transfer-alias" class="onboarding-input" maxlength="100" placeholder="Ej: misdesayunos.mp">
+            <label class="onboarding-label" for="onboard-transfer-holder" style="margin-top: 8px;">Titular de la cuenta (opcional)</label>
+            <input type="text" id="onboard-transfer-holder" class="onboarding-input" maxlength="100" placeholder="Nombre y apellido o razón social">
+            <small style="display: block; color: var(--text-muted); margin-top: 6px;">Se muestra directamente al comprador para que te transfiera tu neto sin intermediarios. También podés cargarlo después.</small>
+          </div>
 
-        <div class="onboarding-field-group">
-          <label class="onboarding-label" for="onboard-desc">Descripción del Negocio</label>
-          <textarea id="onboard-desc" class="onboarding-textarea" rows="2" placeholder="Describe brevemente tus mejores propuestas culinarias..."></textarea>
-        </div>
+          <div class="onboarding-field-group">
+            <label class="onboarding-label" for="onboard-desc">Presentación breve del local</label>
+            <textarea id="onboard-desc" class="onboarding-textarea" rows="3" placeholder="Contá qué hace especiales tus desayunos: medialunas de manteca, café de especialidad, cajas listas para regalar..."></textarea>
+          </div>
 
-        <div class="onboarding-field-group">
-          <label class="onboarding-label" for="onboard-transfer-alias">Alias para recibir transferencias</label>
-          <input type="text" id="onboard-transfer-alias" class="onboarding-input" maxlength="100" placeholder="Ej: mi.negocio.mp">
-          <label class="onboarding-label" for="onboard-transfer-holder" style="margin-top: 8px;">Titular (opcional)</label>
-          <input type="text" id="onboard-transfer-holder" class="onboarding-input" maxlength="100" placeholder="Nombre del titular de la cuenta">
-          <small style="display: block; color: var(--text-muted); margin-top: 6px;">El alias se mostrará a tus clientes al pagar por transferencia. Podés configurarlo más tarde.</small>
-        </div>
+          <div class="onboarding-field-group">
+            <label class="onboarding-label">Portada sugerida para tu tienda (podés cambiarla por tu foto cuando quieras)</label>
+            <div class="onboard-cover-grid">
+              <button type="button" class="onboard-cover-opt active" data-cover="assets/images/hero_breakfast.webp" onclick="window.sellerPortal.selectOnboardingCover(this)">
+                <img src="assets/images/hero_breakfast.webp" alt="Desayunos"><span>Desayunos</span>
+              </button>
+              <button type="button" class="onboard-cover-opt" data-cover="assets/images/la_petite_croissant.webp" onclick="window.sellerPortal.selectOnboardingCover(this)">
+                <img src="assets/images/la_petite_croissant.webp" alt="Croissants"><span>Croissants</span>
+              </button>
+              <button type="button" class="onboard-cover-opt" data-cover="assets/images/lumiere_cafe.webp" onclick="window.sellerPortal.selectOnboardingCover(this)">
+                <img src="assets/images/lumiere_cafe.webp" alt="Cafetería"><span>Cafetería</span>
+              </button>
+              <button type="button" class="onboard-cover-opt" data-cover="assets/images/velvet_bakery.webp" onclick="window.sellerPortal.selectOnboardingCover(this)">
+                <img src="assets/images/velvet_bakery.webp" alt="Boxes Regalo"><span>Boxes</span>
+              </button>
+            </div>
+            <input type="hidden" id="onboard-cover" value="assets/images/hero_breakfast.webp">
+          </div>
 
-        <div style="font-size: 0.75rem; color: var(--text-muted); text-align: center; margin-top: 10px; line-height: 1.45;">
-          Al registrar tu local declarás contar con las habilitaciones sanitarias vigentes y aceptás los <a href="javascript:void(0)" onclick="window.app.openLegalModal('comercios')" style="color: var(--primary); text-decoration: underline; font-weight: 600;">Términos para Comercios Asociados</a> de GOD MARKET.
-        </div>
+          <div style="font-size: 0.75rem; color: var(--text-muted); text-align: center; margin-top: 10px; line-height: 1.45;">
+            Al registrar tu local declarás contar con las habilitaciones sanitarias vigentes y aceptás los <a href="javascript:void(0)" onclick="window.app.openLegalModal('comercios')" style="color: var(--primary); text-decoration: underline; font-weight: 600;">Términos para Comercios Asociados</a> de GOD MARKET.
+          </div>
 
-        <div style="display: flex; gap: 12px; margin-top: 14px; flex-wrap: wrap;">
-          <button type="button" onclick="window.sellerPortal.cancelOnboardingAndGoBack()" class="btn-onboarding-cancel gm-inline-label" style="flex: 1; min-width: 180px; justify-content: center;">
-            <span data-gm-icon="arrow-left" data-gm-size="15"></span>
-            <span>Volver a la tienda</span>
-          </button>
-          <button type="submit" id="btn-submit-onboard" class="onboarding-submit-btn gm-inline-label" style="flex: 2; min-width: 220px; margin-top: 0; justify-content: center;">
-            <span data-gm-icon="check-circle" data-gm-size="16"></span>
-            <span>Crear mi perfil de vendedor</span>
-          </button>
+          <div class="onboarding-step-footer" style="margin-top: 14px;">
+            <button type="button" class="btn-onboarding-cancel gm-inline-label" onclick="window.sellerPortal.goToOnboardingStep(2)">
+              <span data-gm-icon="arrow-left" data-gm-size="15"></span>
+              <span>Paso anterior</span>
+            </button>
+            <button type="submit" id="btn-submit-onboard" class="onboarding-submit-btn gm-inline-label" style="margin-top: 0; justify-content: center;">
+              <span data-gm-icon="check-circle" data-gm-size="16"></span>
+              <span>Abrir mi tienda y cargar desayunos</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
@@ -498,12 +623,24 @@
       </div>
 
       <div class="seller-topbar-actions">
+        <button type="button" id="seller-store-status-toggle" class="seller-status-toggle is-open" onclick="window.sellerPortal.toggleStoreOpenStatus()" title="Cambiar estado de atención del local">
+          <span class="status-dot"></span>
+          <span id="seller-store-status-label">Abierto</span>
+        </button>
+        <button type="button" id="seller-notify-toggle-btn" class="seller-action-pill" onclick="window.sellerPortal.toggleOrderNotifications()" title="Activar alertas de nuevos pedidos en el navegador">
+          <span data-gm-icon="bell" data-gm-size="15"></span>
+          <span id="seller-notify-toggle-label">Alertas</span>
+        </button>
+        <button type="button" class="seller-action-pill" onclick="window.sellerPortal.copyStoreShareLink()" title="Copiar link directo de tu tienda">
+          <span data-gm-icon="link" data-gm-size="15"></span>
+          <span>Copiar link</span>
+        </button>
         <button type="button" class="seller-action-pill sound-toggle-btn" data-sound-toggle onclick="window.soundEngine.toggle()" title="Silenciar sonidos" aria-label="Silenciar sonidos" aria-pressed="true">
           <span data-sound-icon data-gm-icon="volume-on" data-gm-size="15"></span>
         </button>
         <button class="seller-action-pill" onclick="window.sellerPortal.viewStoreAsCustomer()" title="Ver tienda como cliente">
           <span data-gm-icon="eye" data-gm-size="15"></span>
-          <span>Ver como cliente</span>
+          <span>Ver tienda</span>
         </button>
         <button class="seller-action-pill btn-logout" onclick="window.sellerPortal.logout()" title="Cerrar sesión">
           <span data-gm-icon="log-out" data-gm-size="15"></span>
@@ -520,14 +657,26 @@
             <span id="dash-biz-avatar" data-gm-icon="patisserie" data-gm-size="28"></span>
           </div>
           <div class="seller-biz-info">
-            <h2 id="dash-biz-name">Mi Pastelería</h2>
+            <h2 id="dash-biz-name">Mi Local de Desayunos</h2>
             <p>
               <span id="dash-biz-zone" class="gm-inline-label"><span data-gm-icon="map-pin" data-gm-size="13"></span> Garín</span>
               <span>·</span>
               <span id="dash-biz-phone" class="gm-inline-label"><span data-gm-icon="whatsapp" data-gm-size="13"></span> WhatsApp</span>
               <span>·</span>
-              <span class="gm-inline-label" style="color: var(--success); font-weight: 600;"><span class="promo-dot"></span> Local activo</span>
+              <span id="dash-biz-open-pill" class="gm-inline-label" style="color: var(--success); font-weight: 600;"><span class="promo-dot"></span> Recibiendo pedidos</span>
+              <span id="dash-biz-capacity-pill" class="gm-inline-label" style="display: none; color: var(--primary); font-weight: 600;"></span>
+              <span id="dash-biz-rating-pill" class="gm-inline-label" style="display: none; color: var(--primary); font-weight: 600;"></span>
             </p>
+            <div class="seller-share-inline-row">
+              <button type="button" class="seller-mini-link-btn" onclick="window.sellerPortal.copyStoreShareLink()">
+                <span data-gm-icon="copy" data-gm-size="13"></span>
+                <span>Copiar link para Instagram / Bio</span>
+              </button>
+              <button type="button" class="seller-mini-link-btn whatsapp" onclick="window.sellerPortal.shareStoreOnWhatsApp()">
+                <span data-gm-icon="whatsapp" data-gm-size="13"></span>
+                <span>Compartir catálogo por WhatsApp</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -545,11 +694,14 @@
             <div class="seller-stat-lbl">Visitas</div>
           </div>
           <div class="seller-stat-item">
-            <div id="stat-business-rating" class="seller-stat-val gm-inline-label" style="justify-content: center;">—</div>
-            <div id="stat-business-rating-label" class="seller-stat-lbl">Sin reseñas</div>
+            <div id="stat-business-rating" class="seller-stat-val gm-inline-label" style="justify-content: center;">$0</div>
+            <div id="stat-business-rating-label" class="seller-stat-lbl">Ventas registradas</div>
           </div>
         </div>
       </div>
+
+      <!-- Checklist de Activación ("Tu tienda lista para vender", estilo Shopify / Tiendanube) -->
+      <div id="seller-readiness-checklist" class="seller-readiness-card" style="display: none;"></div>
 
       <!-- Minutero / Contador en Vivo de 30 Días Bonificados (0% Servicio) -->
       <div id="seller-promo-timer-banner" class="seller-promo-timer-banner" style="display: none;"></div>
@@ -558,23 +710,23 @@
       <nav class="seller-nav-tabs">
         <button class="seller-tab-btn active" data-tab="products" onclick="window.sellerPortal.switchTab('products')">
           <span data-gm-icon="patisserie" data-gm-size="16"></span>
-          <span>Mis Productos</span>
+          <span>Mi Carta</span>
         </button>
         <button class="seller-tab-btn" data-tab="orders" onclick="window.sellerPortal.switchTab('orders')">
           <span data-gm-icon="package" data-gm-size="16"></span>
-          <span>Pedidos Recibidos</span>
+          <span>Pedidos <span id="seller-pending-orders-badge" class="disputes-nav-badge" style="display:none">0</span></span>
         </button>
         <button class="seller-tab-btn" data-tab="coverage" onclick="window.sellerPortal.switchTab('coverage')">
           <span data-gm-icon="map-pin" data-gm-size="16"></span>
-          <span>Cobertura y Envíos</span>
+          <span>Mi Local, Envíos y Pagos</span>
         </button>
         <button class="seller-tab-btn" data-tab="promo" onclick="window.sellerPortal.switchTab('promo')" id="promo-tab-btn">
           <span data-gm-icon="award" data-gm-size="16"></span>
-          <span>Promo 30 Días</span>
+          <span>Mi Beneficio 0%</span>
         </button>
-        <button class="seller-tab-btn" data-tab="disputes" onclick="window.sellerPortal.switchTab('disputes')" id="disputes-tab-btn">
+        <button class="seller-tab-btn" data-tab="disputes" onclick="window.sellerPortal.switchTab('disputes')" id="disputes-tab-btn" style="display: none;">
           <span data-gm-icon="shield" data-gm-size="16"></span>
-          <span>Centro de Ayuda <span id="disputes-badge" class="disputes-nav-badge" style="display:none">!</span></span>
+          <span>Disputas Admin <span id="disputes-badge" class="disputes-nav-badge" style="display:none">!</span></span>
         </button>
       </nav>
     </div>
@@ -585,13 +737,26 @@
       <section id="tab-pane-products" class="seller-tab-pane active">
         <div class="seller-actions-bar">
           <div>
-            <h3 style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;">Catálogo de tu negocio</h3>
-            <span style="font-size: 0.82rem; color: var(--text-muted);">Tus propuestas disponibles para los clientes en el marketplace</span>
+            <h3 style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;">Carta de tu negocio</h3>
+            <span style="font-size: 0.82rem; color: var(--text-muted);">Editá precios, descripciones, fotos o pausá productos sin stock en 1 toque</span>
           </div>
           <button class="btn-add-prod" onclick="window.sellerPortal.openAddProductModal()">
             <span data-gm-icon="plus" data-gm-size="16"></span>
-            <span>Publicar nuevo producto</span>
+            <span>Publicar desayuno / producto</span>
           </button>
+        </div>
+
+        <!-- Barra rápida de búsqueda y estado en la carta del vendedor -->
+        <div class="seller-catalog-toolbar" id="seller-catalog-toolbar" style="display: none;">
+          <div class="seller-search-box">
+            <span data-gm-icon="search" data-gm-size="15"></span>
+            <input type="text" id="seller-product-search" placeholder="Filtrar tu carta por nombre o categoría..." oninput="window.sellerPortal.filterSellerProductsUI()">
+          </div>
+          <div class="seller-filter-pills">
+            <button type="button" class="dispute-filter-btn active" data-prod-filter="all" onclick="window.sellerPortal.setSellerProductFilter('all', this)">Todos</button>
+            <button type="button" class="dispute-filter-btn" data-prod-filter="active" onclick="window.sellerPortal.setSellerProductFilter('active', this)">Disponibles</button>
+            <button type="button" class="dispute-filter-btn" data-prod-filter="paused" onclick="window.sellerPortal.setSellerProductFilter('paused', this)">Pausados</button>
+          </div>
         </div>
 
         <div id="seller-products-list" class="seller-products-grid">
@@ -604,8 +769,21 @@
         <div class="seller-actions-bar">
           <div>
             <h3 style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;">Pedidos de tu local</h3>
-            <span style="font-size: 0.82rem; color: var(--text-muted);">Gestioná las órdenes entrantes y contactá a los compradores por WhatsApp</span>
+            <span style="font-size: 0.82rem; color: var(--text-muted);">Aceptá comandas en 1 toque, mirá tarjetas de regalo y coordiná por WhatsApp</span>
           </div>
+          <button type="button" class="seller-action-pill" onclick="window.sellerPortal.renderSellerOrders(true)">
+            <span data-gm-icon="refresh" data-gm-size="15"></span>
+            <span>Actualizar</span>
+          </button>
+        </div>
+
+        <!-- Filtros rápidos de estado de pedidos (estilo PedidosYa Partner) -->
+        <div id="seller-orders-filter-bar" class="seller-orders-filter-bar">
+          <button type="button" class="dispute-filter-btn active" data-order-filter="all" onclick="window.sellerPortal.setSellerOrderFilter('all', this)">Todos</button>
+          <button type="button" class="dispute-filter-btn" data-order-filter="pendiente" onclick="window.sellerPortal.setSellerOrderFilter('pendiente', this)">Pendientes</button>
+          <button type="button" class="dispute-filter-btn" data-order-filter="en_preparacion" onclick="window.sellerPortal.setSellerOrderFilter('en_preparacion', this)">En preparación</button>
+          <button type="button" class="dispute-filter-btn" data-order-filter="despachado" onclick="window.sellerPortal.setSellerOrderFilter('despachado', this)">En camino / Listos</button>
+          <button type="button" class="dispute-filter-btn" data-order-filter="entregado" onclick="window.sellerPortal.setSellerOrderFilter('entregado', this)">Entregados</button>
         </div>
 
         <div id="seller-orders-list" class="seller-orders-list">
@@ -613,31 +791,54 @@
         </div>
       </section>
 
-      <!-- Pestaña 3: Cobertura & Radio de Envíos -->
+      <!-- Pestaña 3: Mi Local, Cobertura, Envíos y Pagos -->
       <section id="tab-pane-coverage" class="seller-tab-pane">
         <div class="seller-actions-bar">
           <div>
-            <h3 class="gm-inline-label" style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;"><span data-gm-icon="map-pin" data-gm-size="18" style="color: var(--primary);"></span> Cobertura, entrega y pagos</h3>
-            <span style="font-size: 0.82rem; color: var(--text-muted);">Definí el radio de despacho y el alias donde recibirás transferencias</span>
+            <h3 class="gm-inline-label" style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;"><span data-gm-icon="store" data-gm-size="18" style="color: var(--primary);"></span> Perfil del local, envíos y cobros</h3>
+            <span style="font-size: 0.82rem; color: var(--text-muted);">Editá la presentación de tu tienda, portada, horarios, radio de entrega y alias de transferencia</span>
           </div>
           <button type="button" class="onboarding-submit-btn gm-inline-label" style="width: auto; padding: 9px 18px; margin-top: 0; font-size: 0.84rem;" onclick="window.sellerPortal.saveCoverageSettings()">
             <span data-gm-icon="save" data-gm-size="15"></span>
-            <span>Guardar datos</span>
+            <span>Guardar cambios</span>
           </button>
         </div>
 
         <div class="coverage-dashboard-card" style="background: var(--green-card); border: 1px solid var(--green-border); border-radius: 16px; padding: 20px; margin-top: 14px;">
-          <div class="form-row-2col" style="margin-bottom: 16px;">
+          <!-- Identidad y Portada del Local -->
+          <div class="seller-settings-section-title">Identidad y presentación</div>
+          <div class="form-row-2col" style="margin-bottom: 14px;">
             <div>
-              <label class="onboarding-label" for="dash-coverage-address">Dirección del Local / Punto de Despacho</label>
-              <input type="text" id="dash-coverage-address" class="onboarding-input" placeholder="Calle y altura en Garín">
+              <label class="onboarding-label" for="dash-profile-name">Nombre del Local</label>
+              <input type="text" id="dash-profile-name" class="onboarding-input" maxlength="80" placeholder="Nombre de tu tienda">
             </div>
             <div>
-              <label class="onboarding-label" for="dash-coverage-neighborhood">Barrio / Zona Principal</label>
-              <input type="text" id="dash-coverage-neighborhood" class="onboarding-input" placeholder="Ej: Garín">
+              <label class="onboarding-label" for="dash-profile-tagline">Eslogan / Especialidad</label>
+              <input type="text" id="dash-profile-tagline" class="onboarding-input" maxlength="120" placeholder="Ej: Desayunos sorpresa y café de especialidad">
             </div>
           </div>
 
+          <div style="margin-bottom: 16px;">
+            <label class="onboarding-label" for="dash-profile-description">Descripción del local</label>
+            <textarea id="dash-profile-description" class="onboarding-textarea" rows="2" maxlength="500" placeholder="Contá brevemente cómo preparás tus desayunos y qué te diferencia..."></textarea>
+          </div>
+
+          <div class="seller-cover-editor" style="margin-bottom: 18px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px;">
+              <label class="onboarding-label" style="margin-bottom: 0;">Foto de portada de tu tienda</label>
+              <button type="button" class="btn-map-gps" onclick="document.getElementById('dash-cover-file-input')?.click()">
+                <span data-gm-icon="camera" data-gm-size="14"></span>
+                <span>Subir mi foto</span>
+              </button>
+              <input type="file" id="dash-cover-file-input" accept="image/*" style="display: none;" onchange="window.sellerPortal.handleCoverPhotoUpload(this)">
+            </div>
+            <div class="seller-cover-preview-wrap">
+              <img id="dash-cover-preview" src="assets/images/hero_breakfast.webp" alt="Portada del local">
+            </div>
+          </div>
+
+          <!-- Cobros y Contacto -->
+          <div class="seller-settings-section-title">Cobros por transferencia y WhatsApp</div>
           <div class="form-row-2col" style="margin-bottom: 16px;">
             <div>
               <label class="onboarding-label" for="dash-transfer-alias">Alias para recibir transferencias</label>
@@ -655,19 +856,62 @@
               <input type="tel" id="dash-coverage-phone" class="onboarding-input" maxlength="25" placeholder="Ej: 549 11 1234-5678">
             </div>
             <div>
-              <label class="onboarding-label" for="dash-coverage-delivery-fee">Costo de Envío Base ($ ARS)</label>
+              <label class="onboarding-label" for="dash-coverage-schedule">Horario de Atención</label>
+              <input type="text" id="dash-coverage-schedule" class="onboarding-input" maxlength="80" placeholder="Ej: Lun a dom · 08:00 a 19:30 hs">
+            </div>
+          </div>
+
+          <!-- Envíos y Programación -->
+          <div class="seller-settings-section-title">Logística de desayunos y envíos</div>
+          <div class="form-row-3col" style="margin-bottom: 14px;">
+            <div>
+              <label class="onboarding-label" for="dash-coverage-delivery-fee">Costo de Envío ($ ARS)</label>
               <input type="number" id="dash-coverage-delivery-fee" class="onboarding-input" min="0" max="100000" step="100" placeholder="Ej: 1500">
             </div>
+            <div>
+              <label class="onboarding-label" for="dash-coverage-free-shipping">Envío gratis desde ($ ARS)</label>
+              <input type="number" id="dash-coverage-free-shipping" class="onboarding-input" min="0" max="1000000" step="500" placeholder="Ej: 45000 (0 = gratis)">
+            </div>
+            <div>
+              <label class="onboarding-label" for="dash-coverage-delivery-time">Demora estimada</label>
+              <input type="text" id="dash-coverage-delivery-time" class="onboarding-input" maxlength="40" placeholder="Ej: 30-45 min">
+            </div>
+          </div>
+
+          <div class="form-row-2col" style="margin-bottom: 14px;">
+            <div>
+              <label class="onboarding-label" for="dash-cutoff-hour">Horario de corte para pedidos de mañana</label>
+              <select id="dash-cutoff-hour" class="onboarding-select">
+                <option value="">Sin horario de corte</option>
+                <option value="18">Hasta las 18:00 hs</option>
+                <option value="19">Hasta las 19:00 hs</option>
+                <option value="20">Hasta las 20:00 hs</option>
+                <option value="21">Hasta las 21:00 hs</option>
+                <option value="22">Hasta las 22:00 hs</option>
+              </select>
+            </div>
+            <div>
+              <label class="onboarding-label" for="dash-daily-limit">Cupo máximo de pedidos por día (0 = ilimitado)</label>
+              <input type="number" id="dash-daily-limit" class="onboarding-input" min="0" max="500" step="1" placeholder="Ej: 15 (0 = sin límite)">
+            </div>
+          </div>
+
+          <div class="gm-checkbox-row" style="margin-bottom: 16px;">
+            <input type="checkbox" id="dash-accepts-scheduled" checked>
+            <label for="dash-accepts-scheduled">
+              <span data-gm-icon="calendar" data-gm-size="15" style="color: var(--primary);"></span>
+              <span>Permitir que los clientes programen desayunos por fecha y franja horaria (incluso cuando el local está cerrado)</span>
+            </label>
           </div>
 
           <div class="form-row-2col" style="margin-bottom: 16px;">
             <div>
-              <label class="onboarding-label" for="dash-coverage-schedule">Horario de Atención</label>
-              <input type="text" id="dash-coverage-schedule" class="onboarding-input" maxlength="80" placeholder="Ej: Lun a sáb · 9 a 18 hs">
+              <label class="onboarding-label" for="dash-coverage-address">Dirección del Local / Punto de Retiro</label>
+              <input type="text" id="dash-coverage-address" class="onboarding-input" placeholder="Calle y altura en Garín">
             </div>
             <div>
-              <label class="onboarding-label" for="dash-coverage-delivery-time">Demora estimada de entrega</label>
-              <input type="text" id="dash-coverage-delivery-time" class="onboarding-input" maxlength="40" placeholder="Ej: 40-60 min">
+              <label class="onboarding-label" for="dash-coverage-neighborhood">Barrio / Zona Principal</label>
+              <input type="text" id="dash-coverage-neighborhood" class="onboarding-input" placeholder="Ej: Garín">
             </div>
           </div>
 
@@ -679,7 +923,7 @@
             </button>
           </div>
 
-          <div id="dash-radius-map" class="seller-map-container" style="height: 320px; border-radius: 12px; border: 1px solid rgba(244,239,230,0.14); margin-bottom: 16px; z-index: 1;"></div>
+          <div id="dash-radius-map" class="seller-map-container" style="height: 300px; border-radius: 12px; border: 1px solid rgba(244,239,230,0.14); margin-bottom: 16px; z-index: 1;"></div>
 
           <div class="radius-control-card">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -699,31 +943,28 @@
           <div style="margin-top: 18px; display: flex; justify-content: flex-end;">
             <button type="button" id="btn-save-dash-coverage" class="onboarding-submit-btn gm-inline-label" style="max-width: 280px; justify-content: center;" onclick="window.sellerPortal.saveCoverageSettings()">
               <span data-gm-icon="save" data-gm-size="16"></span>
-              <span>Guardar cobertura y pagos</span>
+              <span>Guardar perfil, envíos y pagos</span>
             </button>
           </div>
         </div>
       </section>
 
 
-      <!-- Pestaña 4: Programa Cafeterías Fundadoras — Promo 30 Días 0% Servicio (Admin) -->
+      <!-- Pestaña 4: Beneficio 0% del Vendedor + Acceso Admin opcional -->
       <section id="tab-pane-promo" class="seller-tab-pane">
         <div class="seller-actions-bar">
           <div>
-            <h3 class="gm-inline-label" style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;"><span data-gm-icon="award" data-gm-size="18" style="color: var(--primary);"></span> Programa Lanzamiento — 30 días sin cargo de servicio</h3>
-            <span style="font-size: 0.82rem; color: var(--text-muted);">Configurá cuántos comercios entran con el 1er mes bonificado y controlá el reloj de cada local</span>
+            <h3 class="gm-inline-label" style="color: var(--cream); font-size: 1.2rem; margin-bottom: 2px;"><span data-gm-icon="award" data-gm-size="18" style="color: var(--primary);"></span> Tu Beneficio de Lanzamiento y Rentabilidad</h3>
+            <span style="font-size: 0.82rem; color: var(--text-muted);">Cómo funciona tu precio de local, tu mes bonificado y tus ganancias netas</span>
           </div>
-          <button type="button" class="seller-action-pill" onclick="window.sellerPortal.loadPromoAdmin()">
-            <span data-gm-icon="refresh" data-gm-size="15"></span>
-            <span>Actualizar panel</span>
+          <button type="button" class="seller-action-pill" onclick="window.sellerPortal.toggleAdminToolsPrompt()" title="Acceso reservado para administración de plataforma">
+            <span data-gm-icon="lock" data-gm-size="14"></span>
+            <span>Admin</span>
           </button>
         </div>
 
-        <div id="promo-admin-container">
-          <div style="text-align: center; padding: 40px; color: var(--text-muted); font-size: 0.9rem;">
-            Cargando configuración de Cafeterías Fundadoras...
-          </div>
-        </div>
+        <div id="seller-own-promo-overview"></div>
+        <div id="promo-admin-container" style="margin-top: 18px; display: none;"></div>
       </section>
 
       <!-- Pestaña 5: Centro de Ayuda / Disputas (solo admin) -->
@@ -959,16 +1200,29 @@
       </div>
     </section>
 
-    <!-- 2. Realtime Search Bar Capsule -->
+    <!-- 2. Realtime Search Bar Capsule + Quick Delivery/Pickup Mode Switcher -->
     <div class="search-god-wrapper">
-      <div class="search-god-capsule">
-        <span class="search-god-icon" data-gm-icon="search" data-gm-size="18"></span>
-        <input type="text" id="main-search-input" class="search-god-input"
-          placeholder="Buscar cafeterías, croissants, desayunos o barrios..." autocomplete="off">
-        <button type="button" id="search-clear-btn" class="search-clear-btn" style="display: none; background: transparent; border: none; color: var(--cream-muted); cursor: pointer; padding: 4px 8px;" aria-label="Limpiar búsqueda"><span data-gm-icon="x" data-gm-size="15"></span></button>
-        <button type="button" class="search-god-btn" id="search-action-btn" aria-label="Buscar" onclick="window.app.focusSearch()">
-          <span data-gm-icon="arrow-right" data-gm-size="18"></span>
-        </button>
+      <div class="search-and-mode-row">
+        <div class="search-god-capsule">
+          <span class="search-god-icon" data-gm-icon="search" data-gm-size="18"></span>
+          <input type="text" id="main-search-input" class="search-god-input"
+            placeholder="Buscar cafeterías, desayunos sorpresa, croissants o barrios..." autocomplete="off">
+          <button type="button" id="search-clear-btn" class="search-clear-btn" style="display: none; background: transparent; border: none; color: var(--cream-muted); cursor: pointer; padding: 4px 8px;" aria-label="Limpiar búsqueda"><span data-gm-icon="x" data-gm-size="15"></span></button>
+          <button type="button" class="search-god-btn" id="search-action-btn" aria-label="Buscar" onclick="window.app.focusSearch()">
+            <span data-gm-icon="arrow-right" data-gm-size="18"></span>
+          </button>
+        </div>
+
+        <div class="quick-mode-pill-switcher" role="group" aria-label="Modalidad de entrega">
+          <button type="button" class="quick-mode-btn delivery-tab active" data-type="delivery" onclick="window.app.switchDeliveryType('delivery')">
+            <span data-gm-icon="delivery" data-gm-size="14"></span>
+            <span>Envío</span>
+          </button>
+          <button type="button" class="quick-mode-btn delivery-tab" data-type="pickup" onclick="window.app.switchDeliveryType('pickup')">
+            <span data-gm-icon="store" data-gm-size="14"></span>
+            <span>Retiro</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1284,39 +1538,70 @@
             <strong id="modal-product-portion" style="color: var(--cream);"></strong>
           </div>
 
-          <!-- Customization Section (Dedication, Candle, Notes) -->
+          <!-- Customization Section (Infusión/Opción, Tarjeta Dedicatoria con Preview, Velita, Alergias/Notas) -->
           <div id="modal-customization-options" class="customization-section">
-            <!-- Flavor / Gustos Chips -->
+            <!-- Infusión / Opción preferida -->
             <div class="form-group" id="modal-flavor-group">
-              <label class="form-label"><span data-gm-icon="patisserie" data-gm-size="14" style="color: var(--primary);"></span> Elegí tu gusto o relleno favorito</label>
+              <label class="form-label" id="modal-option-label"><span data-gm-icon="coffee" data-gm-size="14" style="color: var(--primary);"></span> Elegí tu infusión u opción preferida</label>
               <div class="flavor-chips-grid" id="modal-flavor-chips">
-                <div class="flavor-chip active" data-flavor="Clásica de la Casa">Clásica</div>
-                <div class="flavor-chip" data-flavor="Dulce de Leche Repostero">Dulce de Leche</div>
-                <div class="flavor-chip" data-flavor="Nutella & Avellanas">Nutella & Avellanas</div>
-                <div class="flavor-chip" data-flavor="Frutos Rojos & Crema">Frutos Rojos</div>
-                <div class="flavor-chip" data-flavor="Crema Bariloche">Crema Bariloche</div>
+                <div class="flavor-chip active" data-flavor="Según descripción del combo">Según descripción</div>
+                <div class="flavor-chip" data-flavor="Café con leche">Café con leche</div>
+                <div class="flavor-chip" data-flavor="Café americano">Café americano</div>
+                <div class="flavor-chip" data-flavor="Jugo de naranja exprimido">Jugo natural</div>
+                <div class="flavor-chip" data-flavor="Té en hebras">Té en hebras</div>
               </div>
-              <input type="hidden" id="modal-selected-flavor" value="Clásica de la Casa">
+              <input type="hidden" id="modal-selected-flavor" value="">
+            </div>
+
+            <!-- Adicionales Pagos Opcionales (Taza, Globo, Jugo extra, etc.) -->
+            <div class="form-group" id="modal-extras-group" style="display: none;">
+              <label class="form-label"><span data-gm-icon="sparkles" data-gm-size="14" style="color: var(--primary);"></span> Sumá un detalle especial (opcional)</label>
+              <div id="modal-extras-list" class="modal-extras-list"></div>
+            </div>
+
+            <!-- Bloque de Tarjeta con Dedicatoria (para desayunos, boxes, tortas) -->
+            <div id="modal-gift-card-block">
+              <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <label class="form-label" for="modal-dedication" style="margin-bottom: 0;"><span data-gm-icon="pen" data-gm-size="14" style="color: var(--primary);"></span> Tarjeta con dedicatoria (sin cargo · opcional)</label>
+                  <span id="modal-dedication-count" style="font-size: 0.72rem; color: var(--text-muted);">0/180</span>
+                </div>
+                <textarea id="modal-dedication" class="custom-input" rows="2" placeholder="Ej: ¡Feliz cumple Sofi! Que arranques tu día con una sonrisa." maxlength="180"></textarea>
+              </div>
+
+              <div class="form-row-2col" id="modal-card-signature-row" style="display: none; margin-bottom: 10px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label class="form-label" for="modal-card-signature" style="font-size: 0.76rem;">De parte de:</label>
+                  <input type="text" id="modal-card-signature" class="custom-input" placeholder="Ej: Tu familia / Juan" maxlength="60">
+                </div>
+                <div class="gm-checkbox-row" style="align-self: end; margin-bottom: 0; padding: 9px 12px;">
+                  <input type="checkbox" id="modal-card-anonymous">
+                  <label for="modal-card-anonymous" style="font-size: 0.78rem;">
+                    <span>Enviar anónimo</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Vista Previa en Vivo de la Tarjeta Impresa -->
+              <div id="modal-live-card-preview" class="gift-card-live-preview" style="display: none;">
+                <div class="gift-card-eyebrow">TARJETA IMPRESA · VISTA PREVIA</div>
+                <p id="modal-live-card-text" class="gift-card-quote"></p>
+                <div id="modal-live-card-sign" class="gift-card-sign"></div>
+              </div>
+
+              <div class="gm-checkbox-row">
+                <input type="checkbox" id="modal-candle-checkbox">
+                <label for="modal-candle-checkbox">
+                  <span data-gm-icon="candle" data-gm-size="15" style="color: var(--primary);"></span>
+                  <span>Incluir velita de cumpleaños (sin cargo)</span>
+                </label>
+              </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="modal-dedication"><span data-gm-icon="pen" data-gm-size="14" style="color: var(--primary);"></span> Dedicatoria en placa de chocolate (opcional)</label>
-              <input type="text" id="modal-dedication" class="custom-input" placeholder="Ej: ¡Feliz Cumpleaños Sofi!"
-                maxlength="50">
-            </div>
-
-            <div class="gm-checkbox-row">
-              <input type="checkbox" id="modal-candle-checkbox">
-              <label for="modal-candle-checkbox">
-                <span data-gm-icon="candle" data-gm-size="15" style="color: var(--primary);"></span>
-                <span>Incluir velita de cumpleaños (sin cargo)</span>
-              </label>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="modal-note"><span data-gm-icon="file-text" data-gm-size="14" style="color: var(--primary);"></span> Aclaración o nota para el pastelero</label>
+              <label class="form-label" for="modal-note"><span data-gm-icon="file-text" data-gm-size="14" style="color: var(--primary);"></span> Aclaraciones o alergias para el local</label>
               <input type="text" id="modal-note" class="custom-input"
-                placeholder="Ej: Entregar bien frío / Alergia a frutos secos...">
+                placeholder="Ej: Leche vegetal, sin frutos secos, sin azúcar, bien calentito...">
             </div>
           </div>
 
@@ -1345,10 +1630,19 @@
       <div class="drag-handle"></div>
       <button class="sheet-close-btn" onclick="window.app.closeModal('cart-drawer-modal')" aria-label="Cerrar"><span data-gm-icon="x" data-gm-size="16"></span></button>
 
-      <div class="modal-header-row">
-        <span class="modal-header-icon" data-gm-icon="bag" data-gm-size="18"></span>
-        <h3 class="font-serif" style="font-size: 1.35rem; margin: 0;">Tu carrito</h3>
+      <div class="modal-header-row" style="justify-content: space-between; padding-right: 36px;">
+        <div class="gm-inline-label">
+          <span class="modal-header-icon" data-gm-icon="bag" data-gm-size="18"></span>
+          <h3 class="font-serif" style="font-size: 1.35rem; margin: 0;">Tu carrito</h3>
+        </div>
+        <button type="button" id="btn-clear-cart" class="btn-cart-clear-all" style="display: none;" onclick="window.app.confirmClearCart()">
+          <span data-gm-icon="trash" data-gm-size="13"></span>
+          <span>Vaciar</span>
+        </button>
       </div>
+
+      <!-- Barra de Progreso de Envío Gratis por Local (estilo Rappi / PedidosYa) -->
+      <div id="cart-free-shipping-banner" class="cart-free-shipping-banner" style="display: none;"></div>
 
       <!-- Selector de Modalidad de Entrega en Carrito -->
       <div class="side-delivery-switcher">
@@ -1371,6 +1665,9 @@
       <div id="cart-drawer-items" class="cart-items-list">
         <!-- Dynamically rendered cart items -->
       </div>
+
+      <!-- Sugerencias rápidas del mismo local ("Completá tu desayuno", estilo PedidosYa / Rappi) -->
+      <div id="cart-upsell-section" class="cart-upsell-section" style="display: none;"></div>
 
       <div class="cart-footer">
         <div id="cart-promo-savings-note" class="cart-promo-savings-note" style="display: none;"></div>
@@ -1439,19 +1736,109 @@
         </button>
       </div>
 
+      <!-- Aviso en vivo de cobertura o tienda cerrada -->
+      <div id="checkout-coverage-banner" class="checkout-coverage-banner" style="display: none;"></div>
+
+      <!-- Selector: ¿Para mí o Regalo Sorpresa? (Referencia: Pani / EnvíaFlores / Desayunos a Domicilio) -->
+      <div class="checkout-gift-mode-wrap">
+        <div class="checkout-gift-mode-label">¿Para quién es este desayuno?</div>
+        <div class="checkout-gift-mode-switcher">
+          <button type="button" class="gift-mode-btn active" data-gift-mode="self" onclick="window.app.setCheckoutGiftMode(false)">
+            <span data-gm-icon="user" data-gm-size="15"></span>
+            <span>Es para mí</span>
+          </button>
+          <button type="button" class="gift-mode-btn" data-gift-mode="gift" onclick="window.app.setCheckoutGiftMode(true)">
+            <span data-gm-icon="gift" data-gm-size="15"></span>
+            <span>Es un regalo sorpresa</span>
+          </button>
+        </div>
+      </div>
+
       <form id="checkout-form" novalidate>
         <input type="hidden" id="checkout-payment-method" value="cash">
+        <input type="hidden" id="checkout-is-gift" value="false">
 
-        <div class="form-group">
-          <label class="form-label" for="cust-name">Nombre y apellido *</label>
-          <input type="text" id="cust-name" class="form-control" placeholder="Ej: Mariana Rodríguez" required>
-          <span class="invalid-feedback">Por favor ingresá tu nombre completo (mínimo 3 letras).</span>
+        <div class="checkout-section-heading" id="checkout-buyer-heading">Tus datos (comprador)</div>
+
+        <div class="form-row-2col">
+          <div class="form-group">
+            <label class="form-label" for="cust-name">Tu nombre y apellido *</label>
+            <input type="text" id="cust-name" class="form-control" placeholder="Ej: Mariana Rodríguez" required>
+            <span class="invalid-feedback">Ingresá tu nombre completo (mínimo 3 letras).</span>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="cust-phone">Tu teléfono / WhatsApp *</label>
+            <input type="tel" id="cust-phone" class="form-control" placeholder="Ej: 11 5555-1234" required>
+            <span class="invalid-feedback">Ingresá un WhatsApp válido (mínimo 8 dígitos).</span>
+          </div>
         </div>
 
-        <div class="form-group">
-          <label class="form-label" for="cust-phone">Teléfono / WhatsApp *</label>
-          <input type="tel" id="cust-phone" class="form-control" placeholder="Ej: 11 5555-1234" required>
-          <span class="invalid-feedback">Ingresá un número de teléfono/WhatsApp válido (mínimo 8 dígitos).</span>
+        <!-- Bloque de Destinatario y Tarjeta (visible solo en modo Regalo Sorpresa) -->
+        <div id="checkout-gift-section" class="checkout-gift-section" style="display: none;">
+          <div class="checkout-gift-reassurance">
+            <span data-gm-icon="gift" data-gm-size="15"></span>
+            <span><strong>Sorpresa protegida:</strong> El destinatario no recibe precios ni comprobantes de pago.</span>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label class="form-label" for="gift-recipient-name">Nombre de quien recibe *</label>
+              <input type="text" id="gift-recipient-name" class="form-control" placeholder="Ej: Sofía Gómez">
+              <span class="invalid-feedback">Ingresá el nombre de la persona que recibe el desayuno.</span>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="gift-recipient-phone">WhatsApp de quien recibe (opcional)</label>
+              <input type="tel" id="gift-recipient-phone" class="form-control" placeholder="Ej: 11 4433-2211">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">¿Cómo coordinamos la entrega sorpresa?</label>
+            <div class="gift-coord-options">
+              <label class="gift-coord-card active">
+                <input type="radio" name="gift-contact-pref" value="surprise_buyer" checked onchange="window.app.syncGiftCoordUI()">
+                <div>
+                  <strong>Sorpresa total</strong>
+                  <span>Avisarme solo a mí antes de tocar timbre</span>
+                </div>
+              </label>
+              <label class="gift-coord-card">
+                <input type="radio" name="gift-contact-pref" value="notify_recipient" onchange="window.app.syncGiftCoordUI()">
+                <div>
+                  <strong>Aviso sutil al destinatario</strong>
+                  <span>Pueden consultarle si está en su domicilio sin revelar qué es</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 10px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+              <label class="form-label" for="gift-card-message" style="margin-bottom: 0;">Mensaje para tarjeta impresa (opcional)</label>
+              <span id="gift-card-count" style="font-size: 0.72rem; color: var(--text-muted);">0/220</span>
+            </div>
+            <textarea id="gift-card-message" class="form-control" rows="2" maxlength="220" placeholder="Ej: ¡Muy feliz cumpleaños! Te deseamos el mejor comienzo de día."></textarea>
+          </div>
+
+          <div class="form-row-2col" style="margin-bottom: 8px;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" for="gift-card-signature">De parte de:</label>
+              <input type="text" id="gift-card-signature" class="form-control" maxlength="60" placeholder="Ej: Tu familia / Lucas">
+            </div>
+            <div class="gm-checkbox-row" style="align-self: end; margin-bottom: 0; padding: 9px 12px;">
+              <input type="checkbox" id="gift-card-anonymous">
+              <label for="gift-card-anonymous" style="font-size: 0.78rem;">
+                <span>Enviar como anónimo</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="checkout-gift-card-preview" class="gift-card-live-preview" style="display: none;">
+            <div class="gift-card-eyebrow">TARJETA DEL DESAYUNO · VISTA PREVIA</div>
+            <p id="checkout-gift-card-text" class="gift-card-quote"></p>
+            <div id="checkout-gift-card-sign" class="gift-card-sign"></div>
+          </div>
         </div>
 
         <!-- Address group (hidden if pickup) -->
@@ -1507,29 +1894,49 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="cust-time">Fecha y horario preferido *</label>
+          <label class="form-label" for="cust-time">Fecha y franja horaria de entrega *</label>
           
           <div id="checkout-availability-note">
-            El local confirmará disponibilidad y horario al recibir tu pedido.
+            Elegí envío inmediato o programá fecha y franja matutina para tu desayuno.
           </div>
 
-          <!-- Botones de selección rápida -->
+          <!-- Modo: Lo antes posible vs Programar desayuno -->
           <div class="time-quick-chips">
-            <button type="button" class="time-chip active" id="chip-time-now" data-time="Lo antes posible" onclick="window.app.selectQuickTime(this)">
+            <button type="button" class="time-chip active" id="chip-time-now" data-schedule-mode="asap" data-time="Lo antes posible" onclick="window.app.selectScheduleMode('asap', this)">
               <span data-gm-icon="clock" data-gm-size="14"></span>
               <span>Lo antes posible</span>
             </button>
-            <button type="button" class="time-chip" id="chip-time-afternoon" data-time="Hoy por la tarde" onclick="window.app.selectQuickTime(this)">
+            <button type="button" class="time-chip" id="chip-time-today" data-schedule-mode="today" onclick="window.app.selectScheduleMode('today', this)">
               <span data-gm-icon="sun" data-gm-size="14"></span>
-              <span>Hoy por la tarde</span>
+              <span>Hoy (elegir franja)</span>
             </button>
-            <button type="button" class="time-chip" id="chip-time-tomorrow" data-time="Mañana" onclick="window.app.selectQuickTime(this)">
+            <button type="button" class="time-chip" id="chip-time-tomorrow" data-schedule-mode="tomorrow" onclick="window.app.selectScheduleMode('tomorrow', this)">
               <span data-gm-icon="calendar" data-gm-size="14"></span>
-              <span>Mañana</span>
+              <span>Mañana (desayuno)</span>
+            </button>
+            <button type="button" class="time-chip" id="chip-time-custom-date" data-schedule-mode="custom" onclick="window.app.selectScheduleMode('custom', this)">
+              <span data-gm-icon="calendar" data-gm-size="14"></span>
+              <span>Otra fecha</span>
             </button>
           </div>
 
-          <input type="text" id="cust-time" class="form-control" placeholder="Ej: Hoy 16:30 hs / Mañana 9:00 hs" value="Lo antes posible" required>
+          <!-- Selector de Fecha + Franjas Horarias de Desayuno y Merienda -->
+          <div id="checkout-schedule-picker" class="checkout-schedule-picker" style="display: none;">
+            <div id="checkout-custom-date-wrap" style="display: none; margin-bottom: 10px;">
+              <label class="form-label" for="checkout-schedule-date" style="font-size: 0.76rem;">Elegí el día de entrega</label>
+              <input type="date" id="checkout-schedule-date" class="form-control" onchange="window.app.syncScheduledTimeValue()">
+            </div>
+            <div style="font-size: 0.74rem; color: var(--cream-muted); margin-bottom: 6px; font-weight: 600;">Elegí la franja horaria:</div>
+            <div class="breakfast-slots-grid" id="breakfast-slots-grid">
+              <button type="button" class="slot-chip" data-slot="07:30 a 09:00 hs" onclick="window.app.selectBreakfastSlot(this)">07:30 - 09:00 <span>Temprano</span></button>
+              <button type="button" class="slot-chip active" data-slot="09:00 a 10:30 hs" onclick="window.app.selectBreakfastSlot(this)">09:00 - 10:30 <span>Desayuno</span></button>
+              <button type="button" class="slot-chip" data-slot="10:30 a 12:00 hs" onclick="window.app.selectBreakfastSlot(this)">10:30 - 12:00 <span>Brunch</span></button>
+              <button type="button" class="slot-chip" data-slot="15:30 a 17:30 hs" onclick="window.app.selectBreakfastSlot(this)">15:30 - 17:30 <span>Merienda</span></button>
+              <button type="button" class="slot-chip" data-slot="17:30 a 19:30 hs" onclick="window.app.selectBreakfastSlot(this)">17:30 - 19:30 <span>Tarde</span></button>
+            </div>
+          </div>
+
+          <input type="text" id="cust-time" class="form-control" placeholder="Ej: Mañana · 09:00 a 10:30 hs" value="Lo antes posible" required>
           <span class="invalid-feedback">Indicá cuándo preferís recibir o retirar el pedido.</span>
         </div>
 
@@ -1662,6 +2069,9 @@
             <span>Copiar</span>
           </button>
         </div>
+
+        <!-- Resumen de Regalo Sorpresa (solo si el pedido es un regalo) -->
+        <div id="ticket-gift-summary" class="ticket-gift-summary" style="display: none;"></div>
 
         <!-- Resumen de Productos -->
         <div id="ticket-items-list"
@@ -1812,10 +2222,17 @@
           </a>
         </div>
 
-        <button type="button" class="btn-secondary" style="width: 100%; margin-top: 12px;"
-          onclick="window.app.closeModal('order-success-modal')">
-          Volver al menú
-        </button>
+        <div style="display: flex; gap: 10px; margin-top: 12px;">
+          <button type="button" class="btn-secondary" style="flex: 1;"
+            onclick="window.app.closeModal('order-success-modal'); window.app.openOrdersHistoryModal();">
+            <span data-gm-icon="package" data-gm-size="15"></span>
+            <span>Seguir mi pedido</span>
+          </button>
+          <button type="button" class="btn-secondary" style="flex: 1;"
+            onclick="window.app.closeModal('order-success-modal')">
+            Volver al menú
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -1844,6 +2261,59 @@
       <div id="orders-history-list" class="orders-history-list">
         <!-- Renderizado dinámico desde JS -->
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Calificar experiencia post-entrega (Reseña verificada) -->
+  <div id="review-modal" class="modal-overlay"
+    onclick="if(event.target === this) window.app.closeModal('review-modal')">
+    <div class="bottom-sheet" style="max-width: 480px; padding: 24px 20px; position: relative;">
+      <div class="drag-handle"></div>
+      <button class="sheet-close-btn" onclick="window.app.closeModal('review-modal')" aria-label="Cerrar"><span data-gm-icon="x" data-gm-size="16"></span></button>
+
+      <div style="text-align: center; margin-bottom: 18px;">
+        <div class="gm-empty-icon-circle" style="color: var(--primary); border-color: rgba(200,169,106,0.38); background: rgba(200,169,106,0.10);">
+          <span data-gm-icon="star-filled" data-gm-size="24"></span>
+        </div>
+        <h3 class="font-serif" style="font-size: 1.4rem; margin-bottom: 4px;">¿Cómo estuvo tu desayuno?</h3>
+        <p style="font-size: 0.82rem; color: var(--cream-muted);">
+          Tu opinión verificada sobre <strong id="review-business-name" style="color: var(--primary);">el local</strong> ayuda a otros vecinos a elegir.
+        </p>
+      </div>
+
+      <form id="review-form" onsubmit="window.app.submitOrderReview(event)">
+        <input type="hidden" id="review-order-id" value="">
+        <input type="hidden" id="review-rating-value" value="5">
+
+        <div class="review-stars-picker" id="review-stars-picker" role="radiogroup" aria-label="Calificación en estrellas">
+          <button type="button" class="review-star-btn active" data-star="1" onclick="window.app.setReviewStar(1)" aria-label="1 estrella"><span data-gm-icon="star-filled" data-gm-size="28"></span></button>
+          <button type="button" class="review-star-btn active" data-star="2" onclick="window.app.setReviewStar(2)" aria-label="2 estrellas"><span data-gm-icon="star-filled" data-gm-size="28"></span></button>
+          <button type="button" class="review-star-btn active" data-star="3" onclick="window.app.setReviewStar(3)" aria-label="3 estrellas"><span data-gm-icon="star-filled" data-gm-size="28"></span></button>
+          <button type="button" class="review-star-btn active" data-star="4" onclick="window.app.setReviewStar(4)" aria-label="4 estrellas"><span data-gm-icon="star-filled" data-gm-size="28"></span></button>
+          <button type="button" class="review-star-btn active" data-star="5" onclick="window.app.setReviewStar(5)" aria-label="5 estrellas"><span data-gm-icon="star-filled" data-gm-size="28"></span></button>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">¿Qué destacás? (opcional)</label>
+          <div class="seller-dietary-chips" id="review-tags-picker">
+            <button type="button" class="dietary-chip-btn" data-review-tag="Llegó a horario" onclick="this.classList.toggle('active')">Llegó a horario</button>
+            <button type="button" class="dietary-chip-btn" data-review-tag="Hermosa presentación" onclick="this.classList.toggle('active')">Hermosa presentación</button>
+            <button type="button" class="dietary-chip-btn" data-review-tag="Riquísimo" onclick="this.classList.toggle('active')">Riquísimo</button>
+            <button type="button" class="dietary-chip-btn" data-review-tag="Excelente atención" onclick="this.classList.toggle('active')">Excelente atención</button>
+            <button type="button" class="dietary-chip-btn" data-review-tag="Ideal para regalar" onclick="this.classList.toggle('active')">Ideal para regalar</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="review-comment">Tu comentario (opcional)</label>
+          <textarea id="review-comment" class="form-control" rows="3" maxlength="300" placeholder="Contá brevemente tu experiencia..."></textarea>
+        </div>
+
+        <button type="submit" id="btn-submit-review" class="btn-primary" style="width: 100%;">
+          <span data-gm-icon="check-circle" data-gm-size="16"></span>
+          <span>Publicar calificación</span>
+        </button>
+      </form>
     </div>
   </div>
 
@@ -2196,16 +2666,17 @@
 
       <div class="modal-header-row" style="margin-bottom: 6px;">
         <span class="modal-header-icon" data-gm-icon="store" data-gm-size="18"></span>
-        <h3 class="font-serif" style="font-size: 1.35rem; margin: 0;">Publicar producto</h3>
+        <h3 id="admin-product-modal-title" class="font-serif" style="font-size: 1.35rem; margin: 0;">Publicar producto</h3>
       </div>
-      <p style="font-size: 0.8rem; color: var(--cream-muted); margin-bottom: 14px; line-height: 1.4;">
+      <p id="admin-product-modal-sub" style="font-size: 0.8rem; color: var(--cream-muted); margin-bottom: 14px; line-height: 1.4;">
         Publicá tu propuesta en el catálogo del marketplace y empezá a recibir pedidos.
       </p>
 
       <form id="add-product-form">
+        <input type="hidden" id="prod-editing-id" value="">
         <!-- 1. Selección de Negocio / Pastelería -->
-        <div class="form-group">
-          <label class="form-label" for="prod-business"><span data-gm-icon="store" data-gm-size="14" style="color: var(--primary);"></span> Pastelería / negocio que publica *</label>
+        <div class="form-group" id="prod-business-group">
+          <label class="form-label" for="prod-business"><span data-gm-icon="store" data-gm-size="14" style="color: var(--primary);"></span> Local que publica *</label>
           <select id="prod-business" class="form-control" required style="font-weight: 600;">
             <!-- Populated dynamically by JS -->
           </select>
@@ -2299,7 +2770,51 @@
         <div class="form-group">
           <label class="form-label" for="prod-desc">Descripción de qué incluye *</label>
           <textarea id="prod-desc" class="form-control" rows="3"
-            placeholder="Detallá qué incluye la propuesta (croissant, jugo natural, café de especialidad, etc.)..." required></textarea>
+            placeholder="Detallá qué incluye la propuesta (croissant, jugo natural, café de especialidad, taza, etc.)..." required></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="prod-options"><span data-gm-icon="coffee" data-gm-size="14" style="color: var(--primary);"></span> Opciones de infusión o variantes sin cargo (separadas por coma)</label>
+          <input type="text" id="prod-options" class="form-control"
+            placeholder="Ej: Café con leche, Café americano, Jugo de naranja, Té en hebras">
+          <small style="display: block; color: var(--text-muted); font-size: 0.72rem; margin-top: 4px;">Los clientes podrán elegir una opción con 1 toque antes de agregar al carrito.</small>
+        </div>
+
+        <!-- Adicionales Pagos (Upsell por producto, estilo PedidosYa / EnvíaFlores) -->
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+            <label class="form-label" style="margin-bottom: 0;"><span data-gm-icon="sparkles" data-gm-size="14" style="color: var(--primary);"></span> Adicionales pagos opcionales (suben tu ticket)</label>
+            <button type="button" class="btn-add-extra-row" onclick="window.adminManager.addExtraRow()">
+              <span data-gm-icon="plus" data-gm-size="13"></span>
+              <span>Agregar extra</span>
+            </button>
+          </div>
+          <div class="extra-presets-row">
+            <button type="button" class="extra-preset-pill" onclick="window.adminManager.addExtraRow('Taza de cerámica artesanal', 4500)">+ Taza ($4.500)</button>
+            <button type="button" class="extra-preset-pill" onclick="window.adminManager.addExtraRow('Globo Feliz Cumple', 2500)">+ Globo ($2.500)</button>
+            <button type="button" class="extra-preset-pill" onclick="window.adminManager.addExtraRow('Jugo de naranja extra', 2200)">+ Jugo extra ($2.200)</button>
+            <button type="button" class="extra-preset-pill" onclick="window.adminManager.addExtraRow('Mini ramo de flores secas', 4800)">+ Mini ramo ($4.800)</button>
+          </div>
+          <div id="prod-extras-list" class="prod-extras-list"></div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Etiquetas rápidas (opcional)</label>
+          <div class="seller-dietary-chips" id="prod-dietary-chips">
+            <button type="button" class="dietary-chip-btn" data-dietary="Para regalar" onclick="this.classList.toggle('active')">Para regalar</button>
+            <button type="button" class="dietary-chip-btn" data-dietary="Para compartir" onclick="this.classList.toggle('active')">Para compartir</button>
+            <button type="button" class="dietary-chip-btn" data-dietary="Sin TACC" onclick="this.classList.toggle('active')">Sin TACC</button>
+            <button type="button" class="dietary-chip-btn" data-dietary="Veggie" onclick="this.classList.toggle('active')">Veggie</button>
+            <button type="button" class="dietary-chip-btn" data-dietary="Sin azúcar" onclick="this.classList.toggle('active')">Sin azúcar</button>
+          </div>
+        </div>
+
+        <div class="gm-checkbox-row" style="margin-bottom: 12px;">
+          <input type="checkbox" id="prod-allow-gift-card" checked>
+          <label for="prod-allow-gift-card">
+            <span data-gm-icon="gift" data-gm-size="15" style="color: var(--primary);"></span>
+            <span>Permitir tarjeta con dedicatoria y velita sin cargo en este producto</span>
+          </label>
         </div>
 
         <button type="submit" id="btn-save-product" class="btn-primary" style="margin-top: 10px;">
@@ -2419,15 +2934,15 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 
   <!-- Pure Standard JavaScript Scripts -->
-  <script charset="UTF-8" src="js/icons.js?v=1.1"></script>
+  <script charset="UTF-8" src="js/icons.js?v=2.1"></script>
   <script charset="UTF-8" src="js/sounds.js?v=1.0"></script>
-  <script charset="UTF-8" src="js/products.js?v=27.0"></script>
-  <script charset="UTF-8" src="js/cart.js?v=27.0"></script>
-  <script charset="UTF-8" src="js/checkout.js?v=27.0"></script>
+  <script charset="UTF-8" src="js/products.js?v=28.0"></script>
+  <script charset="UTF-8" src="js/cart.js?v=29.0"></script>
+  <script charset="UTF-8" src="js/checkout.js?v=29.0"></script>
   <script charset="UTF-8" src="js/cloudinary.js?v=27.0"></script>
-  <script charset="UTF-8" src="js/seller.js?v=27.0"></script>
-  <script charset="UTF-8" src="js/admin.js?v=27.0"></script>
-  <script charset="UTF-8" src="js/app.js?v=28.0"></script>
+  <script charset="UTF-8" src="js/seller.js?v=29.0"></script>
+  <script charset="UTF-8" src="js/admin.js?v=29.0"></script>
+  <script charset="UTF-8" src="js/app.js?v=30.0"></script>
 
   <!-- Modal de Guía para Instalar en iPhone / iPad (iOS) -->
   <div id="ios-install-modal" class="modal-overlay" onclick="if(event.target === this) window.app.closeModal('ios-install-modal')">

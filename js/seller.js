@@ -13,7 +13,15 @@ class SellerPortalManager {
     this.authConfigError = '';
     this.promoProgram = null;
     this.promoTickerInterval = null;
+    this.ordersPollInterval = null;
     this._lastRenderedPromoState = null;
+    this.onboardingStep = 1;
+    this.sellerProductsCache = [];
+    this.sellerProductFilter = 'all';
+    this.sellerOrdersCache = [];
+    this.sellerOrderFilter = 'all';
+    this._knownOrderIds = new Set();
+    this.pendingCoverUrl = null;
 
     // Estados de Mapa y Radio Circular de Envíos
     this.onboardMap = null;
@@ -231,11 +239,91 @@ class SellerPortalManager {
     // Prellenar datos con lo que trajo Google
     if (this.currentSeller) {
       const welcomeName = document.getElementById('onboarding-welcome-name');
-      if (welcomeName) welcomeName.textContent = this.currentSeller.name || 'pastelero/a';
+      if (welcomeName) welcomeName.textContent = this.currentSeller.name || 'emprendedor/a';
     }
 
-    // Inicializar mapa interactivo de Leaflet y radio circular
-    setTimeout(() => this.initOnboardingMap(), 150);
+    this.goToOnboardingStep(1);
+  }
+
+  goToOnboardingStep(step) {
+    const safeStep = Math.max(1, Math.min(3, Number(step) || 1));
+    this.onboardingStep = safeStep;
+
+    document.querySelectorAll('.onboarding-step-pane').forEach(pane => {
+      pane.classList.toggle('active', Number(pane.dataset.onboardStep) === safeStep);
+    });
+    document.querySelectorAll('.onboarding-step-pill').forEach(pill => {
+      const pillStep = Number(pill.dataset.onboardStepBtn);
+      pill.classList.toggle('active', pillStep === safeStep);
+      pill.classList.toggle('completed', pillStep < safeStep);
+    });
+
+    if (safeStep === 2) {
+      setTimeout(() => this.initOnboardingMap(), 120);
+    }
+
+    const screen = document.getElementById('seller-onboarding-screen');
+    if (screen) screen.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  nextOnboardingStep(fromStep) {
+    if (fromStep === 1) {
+      const bizName = document.getElementById('onboard-biz-name')?.value.trim() || '';
+      const neighborhood = document.getElementById('onboard-neighborhood')?.value.trim() || '';
+      const phone = document.getElementById('onboard-phone')?.value.trim() || '';
+      const phoneDigits = phone.replace(/\D/g, '');
+      if (bizName.length < 2) {
+        window.app?.showToast('Ingresá el nombre de tu local o emprendimiento.', 'warn');
+        document.getElementById('onboard-biz-name')?.focus();
+        return;
+      }
+      if (neighborhood.length < 2) {
+        window.app?.showToast('Indicá tu barrio o zona principal.', 'warn');
+        document.getElementById('onboard-neighborhood')?.focus();
+        return;
+      }
+      if (phoneDigits.length < 8 || phoneDigits.length > 20) {
+        window.app?.showToast('Ingresá un WhatsApp válido de 8 a 20 dígitos.', 'warn');
+        document.getElementById('onboard-phone')?.focus();
+        return;
+      }
+      window.gmSound?.('tap');
+      this.goToOnboardingStep(2);
+      return;
+    }
+
+    if (fromStep === 2) {
+      const schedule = document.getElementById('onboard-schedule')?.value.trim() || '';
+      const deliveryTime = document.getElementById('onboard-delivery-time')?.value.trim() || '';
+      const deliveryFeeRaw = document.getElementById('onboard-delivery-fee')?.value;
+      const deliveryFee = Number(deliveryFeeRaw);
+      if (!schedule) {
+        window.app?.showToast('Completá el horario de atención de tu local.', 'warn');
+        document.getElementById('onboard-schedule')?.focus();
+        return;
+      }
+      if (!deliveryTime) {
+        window.app?.showToast('Indicá una demora estimada de entrega.', 'warn');
+        document.getElementById('onboard-delivery-time')?.focus();
+        return;
+      }
+      if (deliveryFeeRaw === '' || !Number.isFinite(deliveryFee) || deliveryFee < 0) {
+        window.app?.showToast('Ingresá un costo base de envío válido (o 0 si es gratis).', 'warn');
+        document.getElementById('onboard-delivery-fee')?.focus();
+        return;
+      }
+      window.gmSound?.('tap');
+      this.goToOnboardingStep(3);
+    }
+  }
+
+  selectOnboardingCover(btn) {
+    if (!btn) return;
+    document.querySelectorAll('.onboard-cover-opt').forEach(el => el.classList.remove('active'));
+    btn.classList.add('active');
+    const coverInput = document.getElementById('onboard-cover');
+    if (coverInput) coverInput.value = btn.dataset.cover || 'assets/images/hero_breakfast.webp';
+    window.gmSound?.('tap');
   }
 
   initOnboardingMap() {
@@ -376,11 +464,33 @@ class SellerPortalManager {
     // Cargar datos actualizados del negocio y sus productos
     const sessionValid = await this.refreshSellerData();
     if (!sessionValid) return;
+    this.syncAdminTabVisibility();
     this.renderDashboardHeader();
     this.renderPromoCountdownBanner(true);
     this.startPromoCountdownTicker();
-    this.renderSellerProducts();
-    this.renderSellerOrders();
+    this.renderSellerOwnPromoOverview();
+    await Promise.all([
+      this.renderSellerProducts(),
+      this.renderSellerOrders(false)
+    ]);
+    this.renderReadinessChecklist();
+    this.startOrdersPolling();
+    window.app?.refreshIcons?.();
+  }
+
+  syncAdminTabVisibility() {
+    const hasAdmin = Boolean(this.getAdminToken());
+    const disputesTab = document.getElementById('disputes-tab-btn');
+    if (disputesTab) disputesTab.style.display = hasAdmin ? 'inline-flex' : 'none';
+  }
+
+  startOrdersPolling() {
+    if (this.ordersPollInterval) clearInterval(this.ordersPollInterval);
+    this.ordersPollInterval = setInterval(() => {
+      const portal = document.getElementById('seller-portal-view');
+      if (!portal || !portal.classList.contains('active') || document.hidden) return;
+      this.renderSellerOrders(false, true);
+    }, 25000);
   }
 
   // ============================================================================
@@ -584,8 +694,15 @@ class SellerPortalManager {
     const phone = document.getElementById('onboard-phone')?.value.trim();
     const schedule = document.getElementById('onboard-schedule')?.value.trim();
     const deliveryFee = document.getElementById('onboard-delivery-fee')?.value.trim();
+    const freeShippingFrom = document.getElementById('onboard-free-shipping')?.value.trim();
+    const cutoffRaw = document.getElementById('onboard-cutoff-hour')?.value ?? '';
+    const orderCutoffHour = cutoffRaw === '' ? null : parseInt(cutoffRaw, 10);
+    const dailyLimitRaw = document.getElementById('onboard-daily-limit')?.value ?? '0';
+    const dailyOrderLimit = Math.max(0, parseInt(dailyLimitRaw, 10) || 0);
+    const acceptsScheduledOrders = document.getElementById('onboard-accepts-scheduled')?.checked !== false;
     const deliveryTime = document.getElementById('onboard-delivery-time')?.value.trim();
     const description = document.getElementById('onboard-desc')?.value.trim();
+    const cover = document.getElementById('onboard-cover')?.value.trim() || 'assets/images/hero_breakfast.webp';
     const transferAlias = document.getElementById('onboard-transfer-alias')?.value.trim() || '';
     const transferAccountHolder = document.getElementById('onboard-transfer-holder')?.value.trim() || '';
     const avatar = {
@@ -595,11 +712,17 @@ class SellerPortalManager {
       healthy: '🥑',
       boxes: '🎁',
       cookies: '🍪'
-    }[document.getElementById('onboard-avatar')?.value || 'patisserie'] || '🍰';
+    }[document.getElementById('onboard-avatar')?.value || 'boxes'] || '🎁';
 
     const phoneDigits = phone ? phone.replace(/\D/g, '') : '';
     if (!bizName || phoneDigits.length < 8 || phoneDigits.length > 20) {
-      alert('Completa el nombre del negocio y un WhatsApp de ventas válido (8 a 20 dígitos).');
+      window.app?.showToast('Completá el nombre del local y un WhatsApp válido (8 a 20 dígitos).', 'warn');
+      this.goToOnboardingStep(1);
+      return;
+    }
+    if (!schedule || !deliveryTime || deliveryFee === '') {
+      window.app?.showToast('Completá horarios, demora estimada y costo de envío en el Paso 2.', 'warn');
+      this.goToOnboardingStep(2);
       return;
     }
 
@@ -619,10 +742,15 @@ class SellerPortalManager {
       phone,
       schedule,
       deliveryFee,
+      freeShippingFrom: freeShippingFrom !== '' ? Number(freeShippingFrom) : 45000,
+      acceptsScheduledOrders,
+      orderCutoffHour,
+      dailyOrderLimit,
       deliveryTime,
       transferAlias,
       transferAccountHolder,
       avatar,
+      cover,
       description,
       lat,
       lng,
@@ -632,7 +760,7 @@ class SellerPortalManager {
     const submitBtn = document.getElementById('btn-submit-onboard');
     if (submitBtn) {
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Creando tu perfil de vendedor...';
+      submitBtn.textContent = 'Creando tu tienda...';
     }
 
     try {
@@ -667,7 +795,7 @@ class SellerPortalManager {
     } finally {
       if (submitBtn) {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Crear mi perfil de vendedor y empezar a vender';
+        submitBtn.innerHTML = `${this.icon('check-circle', 16)} <span>Abrir mi tienda y cargar desayunos</span>`;
       }
     }
   }
@@ -722,17 +850,262 @@ class SellerPortalManager {
     const avatarEl = document.getElementById('dash-biz-avatar');
     const zoneEl = document.getElementById('dash-biz-zone');
     const phoneEl = document.getElementById('dash-biz-phone');
-    const ratingEl = document.getElementById('stat-business-rating');
-    const ratingLabelEl = document.getElementById('stat-business-rating-label');
+    const openPillEl = document.getElementById('dash-biz-open-pill');
+    const capacityPillEl = document.getElementById('dash-biz-capacity-pill');
+    const ratingPillEl = document.getElementById('dash-biz-rating-pill');
+    const statusToggleBtn = document.getElementById('seller-store-status-toggle');
+    const statusLabelEl = document.getElementById('seller-store-status-label');
+    const isOpen = this.currentBusiness.isOpen !== false;
 
     if (nameEl) nameEl.textContent = this.currentBusiness.name;
     if (avatarEl) avatarEl.innerHTML = this.avatarIcon(this.currentBusiness.avatar, 24);
     if (zoneEl) zoneEl.innerHTML = `${this.icon('map-pin', 14)} ${window.app.escapeHTML(this.currentBusiness.neighborhood || 'Garín')}`;
-    if (phoneEl) phoneEl.innerHTML = `${this.icon('whatsapp', 14)} WhatsApp: ${window.app.escapeHTML(this.currentBusiness.phone || 'Sin configurar')}`;
-    if (ratingEl) ratingEl.textContent = '—';
-    if (ratingLabelEl) ratingLabelEl.textContent = 'Sin reseñas';
+    if (phoneEl) phoneEl.innerHTML = `${this.icon('whatsapp', 14)} ${window.app.escapeHTML(this.currentBusiness.phone || 'Sin configurar')}`;
 
+    if (openPillEl) {
+      openPillEl.style.color = isOpen ? 'var(--success)' : 'var(--warning)';
+      openPillEl.innerHTML = isOpen
+        ? '<span class="promo-dot"></span> Recibiendo pedidos'
+        : `${this.icon('pause', 12)} Pausado · Solo programados`;
+    }
+    if (capacityPillEl) {
+      const limit = Number(this.currentBusiness.dailyOrderLimit || 0);
+      const todayUsed = Number(this.currentBusiness.todayOrdersCount || 0);
+      if (limit > 0) {
+        const remaining = Math.max(0, limit - todayUsed);
+        capacityPillEl.style.display = 'inline-flex';
+        capacityPillEl.style.color = remaining === 0 ? 'var(--danger)' : 'var(--primary)';
+        capacityPillEl.innerHTML = `· ${this.icon('package', 12)} Cupo hoy: ${todayUsed}/${limit}`;
+      } else {
+        capacityPillEl.style.display = 'none';
+      }
+    }
+    if (ratingPillEl) {
+      const revs = Number(this.currentBusiness.reviews || 0);
+      const rating = Number(this.currentBusiness.rating || 0);
+      if (revs > 0 && rating > 0) {
+        ratingPillEl.style.display = 'inline-flex';
+        ratingPillEl.innerHTML = `· ${this.icon('star-filled', 12)} ${rating.toFixed(1)} (${revs})`;
+      } else {
+        ratingPillEl.style.display = 'none';
+      }
+    }
+    if (statusToggleBtn) {
+      statusToggleBtn.classList.toggle('is-open', isOpen);
+      statusToggleBtn.classList.toggle('is-closed', !isOpen);
+    }
+    if (statusLabelEl) {
+      statusLabelEl.textContent = isOpen ? 'Abierto' : 'Pausado';
+    }
+
+    this.syncNotificationsToggleUI();
     this.loadSellerVisitStats();
+    this.renderReadinessChecklist();
+  }
+
+  syncNotificationsToggleUI() {
+    const btn = document.getElementById('seller-notify-toggle-btn');
+    const lbl = document.getElementById('seller-notify-toggle-label');
+    if (!btn || !lbl) return;
+    const supported = typeof Notification !== 'undefined';
+    const enabled = supported && Notification.permission === 'granted' && localStorage.getItem('godmarket_seller_notify') !== '0';
+    btn.classList.toggle('is-notify-active', enabled);
+    lbl.textContent = enabled ? 'Alertas ON' : 'Alertas';
+  }
+
+  async toggleOrderNotifications() {
+    if (typeof Notification === 'undefined') {
+      window.app?.showToast('Tu navegador no soporta notificaciones de escritorio.', 'warn');
+      return;
+    }
+    if (Notification.permission === 'granted') {
+      const currentlyOn = localStorage.getItem('godmarket_seller_notify') !== '0';
+      localStorage.setItem('godmarket_seller_notify', currentlyOn ? '0' : '1');
+      this.syncNotificationsToggleUI();
+      window.gmSound?.('tap');
+      window.app?.showToast(
+        currentlyOn ? 'Alertas del navegador silenciadas.' : 'Alertas de nuevos pedidos activadas.',
+        currentlyOn ? 'info' : 'success'
+      );
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      window.app?.showToast('Tenés bloqueadas las notificaciones para este sitio en la configuración del navegador.', 'warn');
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        localStorage.setItem('godmarket_seller_notify', '1');
+        this.syncNotificationsToggleUI();
+        window.gmSound?.('success');
+        window.app?.showToast('¡Listo! Te avisaremos en pantalla cuando ingrese un pedido nuevo.', 'success');
+      } else {
+        window.app?.showToast('No se otorgó permiso de notificaciones.', 'info');
+      }
+    } catch (_) {}
+  }
+
+  sendBrowserOrderNotification(newOrder) {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission !== 'granted' || localStorage.getItem('godmarket_seller_notify') === '0') return;
+    try {
+      const isGift = Boolean(newOrder?.giftDetails?.isGift);
+      const title = isGift
+        ? `Nuevo pedido REGALO #${newOrder.id}`
+        : `Nuevo pedido #${newOrder.id}`;
+      const body = `${newOrder.customerName || 'Cliente'} · $${Number(newOrder.total || 0).toLocaleString('es-AR')}${newOrder.deliveryTime ? ` · ${newOrder.deliveryTime}` : ''}`;
+      new Notification(title, {
+        body,
+        icon: 'assets/icons/icon-192.png'
+      });
+    } catch (_) {}
+  }
+
+  getStoreShareUrl() {
+    if (!this.currentBusiness) return window.location.origin;
+    return `${window.location.origin}/?tienda=${encodeURIComponent(this.currentBusiness.id)}`;
+  }
+
+  copyStoreShareLink() {
+    if (!this.currentBusiness) return;
+    const url = this.getStoreShareUrl();
+    try { localStorage.setItem(`godmarket_seller_shared_${this.currentBusiness.id}`, '1'); } catch (_) {}
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        window.gmSound?.('copy');
+        window.app?.showToast('Link de tu tienda copiado. Pegalo en tu bio de Instagram o WhatsApp.', 'success');
+        this.renderReadinessChecklist();
+      }).catch(() => {
+        prompt('Copiá el link directo de tu tienda:', url);
+      });
+    } else {
+      prompt('Copiá el link directo de tu tienda:', url);
+    }
+  }
+
+  shareStoreOnWhatsApp() {
+    if (!this.currentBusiness) return;
+    const url = this.getStoreShareUrl();
+    try { localStorage.setItem(`godmarket_seller_shared_${this.currentBusiness.id}`, '1'); } catch (_) {}
+    const text = `¡Hola! Ya podés pedir nuestros desayunos y propuestas de ${this.currentBusiness.name} online desde nuestra tienda en GOD MARKET: ${url}`;
+    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    this.renderReadinessChecklist();
+  }
+
+  async toggleStoreOpenStatus() {
+    if (!this.currentBusiness) return;
+    const nextOpen = this.currentBusiness.isOpen === false;
+    const toggleBtn = document.getElementById('seller-store-status-toggle');
+    if (toggleBtn) toggleBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/seller/profile', {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({
+          businessId: this.currentBusiness.id,
+          updates: { isOpen: nextOpen }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo cambiar el estado del local.');
+
+      this.currentBusiness = data.business;
+      localStorage.setItem('godmarket_business', JSON.stringify(this.currentBusiness));
+      window.productManager?.syncWithBackend?.();
+      this.renderDashboardHeader();
+      window.gmSound?.(nextOpen ? 'success' : 'tap');
+      window.app?.showToast(
+        nextOpen
+          ? 'Tu local ahora está ABIERTO recibiendo pedidos inmediatos.'
+          : 'Local PAUSADO. Los clientes verán que está cerrado y podrán programar para después.',
+        nextOpen ? 'success' : 'info'
+      );
+    } catch (err) {
+      window.app?.showToast(err.message || 'No se pudo cambiar el estado.', 'error');
+    } finally {
+      if (toggleBtn) toggleBtn.disabled = false;
+    }
+  }
+
+  renderReadinessChecklist() {
+    const container = document.getElementById('seller-readiness-checklist');
+    if (!container || !this.currentBusiness) return;
+
+    const dismissKey = `godmarket_readiness_dismissed_${this.currentBusiness.id}`;
+    if (localStorage.getItem(dismissKey) === '1') {
+      container.style.display = 'none';
+      return;
+    }
+
+    const hasProducts = this.sellerProductsCache.length > 0;
+    const hasAlias = Boolean(String(this.currentBusiness.transferAlias || '').trim());
+    const hasShared = localStorage.getItem(`godmarket_seller_shared_${this.currentBusiness.id}`) === '1';
+
+    const steps = [
+      { id: 'profile', label: 'Perfil del local creado', done: true, action: null },
+      {
+        id: 'product',
+        label: 'Publicar tu 1° desayuno con foto',
+        done: hasProducts,
+        cta: 'Cargar producto',
+        action: 'window.sellerPortal.openAddProductModal()'
+      },
+      {
+        id: 'alias',
+        label: 'Cargar alias para recibir transferencias',
+        done: hasAlias,
+        cta: 'Configurar alias',
+        action: "window.sellerPortal.switchTab('coverage'); setTimeout(() => document.getElementById('dash-transfer-alias')?.focus(), 180);"
+      },
+      {
+        id: 'share',
+        label: 'Compartir link de tu tienda en WhatsApp o IG',
+        done: hasShared,
+        cta: 'Copiar link',
+        action: 'window.sellerPortal.copyStoreShareLink()'
+      }
+    ];
+
+    const completedCount = steps.filter(s => s.done).length;
+    if (completedCount === steps.length) {
+      container.style.display = 'none';
+      return;
+    }
+
+    const pct = Math.round((completedCount / steps.length) * 100);
+    container.style.display = 'block';
+    container.innerHTML = `
+      <div class="readiness-header">
+        <div>
+          <strong class="gm-inline-label" style="color: var(--cream); font-size: 0.92rem;">
+            ${this.icon('sparkles', 15)}
+            <span>Poné tu tienda lista para vender (${completedCount}/${steps.length})</span>
+          </strong>
+          <div class="readiness-bar"><div class="readiness-bar-fill" style="width:${pct}%"></div></div>
+        </div>
+        <button type="button" class="readiness-dismiss-btn" onclick="window.sellerPortal.dismissReadinessChecklist()" aria-label="Ocultar guía" title="Ocultar guía">
+          ${this.icon('x', 14)}
+        </button>
+      </div>
+      <div class="readiness-steps-grid">
+        ${steps.map(s => `
+          <div class="readiness-step ${s.done ? 'is-done' : ''}">
+            <span class="readiness-check">${s.done ? this.icon('check', 13) : ''}</span>
+            <span class="readiness-label">${s.label}</span>
+            ${!s.done && s.action ? `<button type="button" class="readiness-action-btn" onclick="${s.action}">${s.cta}</button>` : ''}
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  dismissReadinessChecklist() {
+    if (!this.currentBusiness) return;
+    localStorage.setItem(`godmarket_readiness_dismissed_${this.currentBusiness.id}`, '1');
+    const container = document.getElementById('seller-readiness-checklist');
+    if (container) container.style.display = 'none';
   }
 
   async loadSellerVisitStats() {
@@ -754,7 +1127,7 @@ class SellerPortalManager {
     const container = document.getElementById('seller-products-list');
     if (!container || !this.currentBusiness) return;
 
-    container.innerHTML = '<div style="color: #9AB0A3; padding: 20px;">Cargando tus productos...</div>';
+    container.innerHTML = '<div style="color: #9AB0A3; padding: 20px;">Cargando tu carta...</div>';
 
     try {
       const res = await fetch(`/api/seller/products?businessId=${this.currentBusiness.id}`, {
@@ -762,49 +1135,157 @@ class SellerPortalManager {
       });
       if (!res.ok) throw new Error(`No se pudieron cargar los productos (${res.status}).`);
       const products = await res.json();
+      this.sellerProductsCache = Array.isArray(products) ? products : [];
 
       const countEl = document.getElementById('stat-total-products');
-      if (countEl) countEl.textContent = products.length;
+      if (countEl) countEl.textContent = this.sellerProductsCache.length;
 
-      if (products.length === 0) {
-        container.innerHTML = `
-          <div style="grid-column: 1 / -1; background: rgba(255,255,255,0.03); border: 1px dashed rgba(200,169,106,0.28); border-radius: 16px; padding: 40px 20px; text-align: center;">
-            <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:rgba(200,169,106,0.12);color:var(--primary);margin-bottom:12px;">${this.icon('cake', 24)}</div>
-            <h4 style="color: var(--text-main); font-size: 1.05rem; margin-bottom: 6px;">Aún no publicaste ningún producto</h4>
-            <p style="color: var(--text-muted); font-size: 0.86rem; max-width: 400px; margin: 0 auto 18px auto;">Subí tus tortas, desayunos o meriendas con foto para que los clientes puedan pedirlas.</p>
-            <button class="btn-add-prod" onclick="window.sellerPortal.openAddProductModal()">${this.icon('plus', 15)} Publicar mi primer producto</button>
-          </div>
-        `;
-        return;
-      }
+      const toolbar = document.getElementById('seller-catalog-toolbar');
+      if (toolbar) toolbar.style.display = this.sellerProductsCache.length > 0 ? 'flex' : 'none';
 
-      container.innerHTML = products.map(p => `
-        <div class="seller-prod-card" id="seller-card-${window.app.escapeHTML(String(p.id))}">
-          <div class="seller-prod-img-box">
-            <img src="${window.app.escapeHTML(window.app.safeImageUrl(p.image))}" alt="${window.app.escapeHTML(p.name)}" loading="lazy">
-            <span class="seller-prod-category-badge">${window.app.escapeHTML(p.categoryName || p.category)}</span>
-          </div>
-          <div class="seller-prod-body">
-            <h4>${window.app.escapeHTML(p.name)}</h4>
-            <p>${window.app.escapeHTML(p.description || 'Sin descripción')}</p>
-            <div class="seller-prod-meta">
-              <span class="seller-prod-price">$${Number(p.price).toLocaleString('es-AR')}</span>
-              <span class="seller-prod-portion">${window.app.escapeHTML(p.portion || '1-2 personas')}</span>
-            </div>
-            <div class="seller-prod-actions">
-              <button class="btn-card-edit" onclick="window.sellerPortal.editProductPrompt(${this.escapeJSAttribute(p.id)}, ${Number(p.price)})">${this.icon('edit', 14)} Cambiar precio</button>
-              <button class="btn-card-delete" onclick="window.sellerPortal.deleteProduct(${this.escapeJSAttribute(p.id)}, ${this.escapeJSAttribute(p.name)})">${this.icon('trash', 14)} Eliminar</button>
-            </div>
-          </div>
-        </div>
-      `).join('');
-
+      this.renderReadinessChecklist();
+      this.renderFilteredSellerProducts();
     } catch (err) {
       container.innerHTML = '<div style="color: #F87171;">Error al cargar productos.</div>';
     }
   }
 
-  async renderSellerOrders() {
+  setSellerProductFilter(filter, btn) {
+    this.sellerProductFilter = filter || 'all';
+    document.querySelectorAll('#seller-catalog-toolbar .dispute-filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    window.gmSound?.('tap');
+    this.renderFilteredSellerProducts();
+  }
+
+  filterSellerProductsUI() {
+    this.renderFilteredSellerProducts();
+  }
+
+  renderFilteredSellerProducts() {
+    const container = document.getElementById('seller-products-list');
+    if (!container) return;
+
+    const allProducts = this.sellerProductsCache || [];
+    if (allProducts.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; background: rgba(255,255,255,0.03); border: 1px dashed rgba(200,169,106,0.28); border-radius: 16px; padding: 40px 20px; text-align: center;">
+          <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:rgba(200,169,106,0.12);color:var(--primary);margin-bottom:12px;">${this.icon('croissant', 24)}</div>
+          <h4 style="color: var(--text-main); font-size: 1.05rem; margin-bottom: 6px;">Aún no publicaste ningún desayuno o propuesta</h4>
+          <p style="color: var(--text-muted); font-size: 0.86rem; max-width: 420px; margin: 0 auto 18px auto;">Subí tus combos de desayuno, boxes sorpresa, tortas o cafés con foto para activar tu tienda y empezar a recibir pedidos.</p>
+          <button class="btn-add-prod" onclick="window.sellerPortal.openAddProductModal()">${this.icon('plus', 15)} Publicar mi primer desayuno</button>
+        </div>
+      `;
+      return;
+    }
+
+    const q = (document.getElementById('seller-product-search')?.value || '').trim().toLowerCase();
+    const filtered = allProducts.filter(p => {
+      const isAvailable = p.isAvailable !== false;
+      if (this.sellerProductFilter === 'active' && !isAvailable) return false;
+      if (this.sellerProductFilter === 'paused' && isAvailable) return false;
+      if (q) {
+        const hay = `${p.name || ''} ${p.description || ''} ${p.categoryName || ''} ${p.tag || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 32px 16px; color: var(--text-muted); background: rgba(255,255,255,0.02); border: 1px dashed var(--border-color); border-radius: 14px;">
+          No hay productos que coincidan con este filtro.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filtered.map(p => {
+      const isAvailable = p.isAvailable !== false;
+      const optionsBadge = Array.isArray(p.options) && p.options.length > 0
+        ? `<div class="seller-prod-options-chip">${this.icon('coffee', 12)} ${p.options.length} opciones</div>`
+        : '';
+      const extrasBadge = Array.isArray(p.extras) && p.extras.length > 0
+        ? `<div class="seller-prod-options-chip is-extras">${this.icon('sparkles', 12)} +${p.extras.length} extras pagos</div>`
+        : '';
+      return `
+      <div class="seller-prod-card ${isAvailable ? '' : 'is-paused'}" id="seller-card-${window.app.escapeHTML(String(p.id))}">
+        <div class="seller-prod-img-box">
+          <img src="${window.app.escapeHTML(window.app.safeImageUrl(p.image))}" alt="${window.app.escapeHTML(p.name)}" loading="lazy">
+          <span class="seller-prod-category-badge">${window.app.escapeHTML(p.categoryName || p.category)}</span>
+          <span class="seller-prod-stock-pill ${isAvailable ? 'available' : 'paused'}">
+            ${isAvailable ? 'Disponible' : 'Pausado · Sin stock'}
+          </span>
+        </div>
+        <div class="seller-prod-body">
+          <h4>${window.app.escapeHTML(p.name)}</h4>
+          <p>${window.app.escapeHTML(p.description || 'Sin descripción')}</p>
+          ${(optionsBadge || extrasBadge) ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">${optionsBadge}${extrasBadge}</div>` : ''}
+          <div class="seller-prod-meta">
+            <span class="seller-prod-price">$${Number(p.price).toLocaleString('es-AR')}</span>
+            <span class="seller-prod-portion">${window.app.escapeHTML(p.portion || '1-2 personas')}</span>
+          </div>
+          <div class="seller-prod-actions seller-prod-actions-enhanced">
+            <button type="button" class="btn-card-stock ${isAvailable ? 'is-available' : 'is-paused'}" onclick="window.sellerPortal.toggleProductAvailability(${this.escapeJSAttribute(p.id)}, ${!isAvailable})" title="${isAvailable ? 'Pausar producto (sin stock)' : 'Reactivar producto en la tienda'}">
+              ${this.icon(isAvailable ? 'pause' : 'play', 13)}
+              <span>${isAvailable ? 'Pausar' : 'Activar'}</span>
+            </button>
+            <button type="button" class="btn-card-edit" onclick="window.sellerPortal.openEditProductModal(${this.escapeJSAttribute(p.id)})" title="Editar producto completo">
+              ${this.icon('edit', 13)}
+              <span>Editar</span>
+            </button>
+            <button type="button" class="btn-card-dup" onclick="window.sellerPortal.openDuplicateProductModal(${this.escapeJSAttribute(p.id)})" title="Duplicar producto">
+              ${this.icon('copy', 13)}
+            </button>
+            <button type="button" class="btn-card-delete" onclick="window.sellerPortal.deleteProduct(${this.escapeJSAttribute(p.id)}, ${this.escapeJSAttribute(p.name)})" title="Eliminar producto">
+              ${this.icon('trash', 13)}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  async toggleProductAvailability(productId, nextAvailable) {
+    try {
+      const res = await fetch(`/api/seller/products/${encodeURIComponent(productId)}`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify({ isAvailable: Boolean(nextAvailable) })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'No se pudo cambiar la disponibilidad.');
+
+      const idx = this.sellerProductsCache.findIndex(p => p.id === productId);
+      if (idx >= 0) this.sellerProductsCache[idx] = { ...this.sellerProductsCache[idx], isAvailable: Boolean(nextAvailable) };
+      window.productManager?.syncWithBackend?.();
+      this.renderFilteredSellerProducts();
+      window.gmSound?.(nextAvailable ? 'success' : 'tap');
+      window.app?.showToast(
+        nextAvailable ? 'Producto reactivado en tu vidriera' : 'Producto pausado · Oculto para compradores',
+        nextAvailable ? 'success' : 'info'
+      );
+    } catch (err) {
+      window.app?.showToast(err.message || 'Error al actualizar stock', 'error');
+    }
+  }
+
+  openEditProductModal(productId) {
+    const product = this.sellerProductsCache.find(p => p.id === productId);
+    if (!product) return;
+    window.adminManager?.loadProductForEdit(product, { duplicate: false });
+    window.app?.openModal('admin-product-modal');
+  }
+
+  openDuplicateProductModal(productId) {
+    const product = this.sellerProductsCache.find(p => p.id === productId);
+    if (!product) return;
+    window.adminManager?.loadProductForEdit(product, { duplicate: true });
+    window.app?.openModal('admin-product-modal');
+  }
+
+  async renderSellerOrders(manualRefresh = false, silentPoll = false) {
     const container = document.getElementById('seller-orders-list');
     if (!container || !this.currentBusiness) return;
 
@@ -814,90 +1295,307 @@ class SellerPortalManager {
       });
       if (!res.ok) throw new Error(`No se pudieron cargar los pedidos (${res.status}).`);
       const orders = await res.json();
+      const safeOrders = Array.isArray(orders) ? orders : [];
+
+      // Detectar pedidos nuevos durante polling silencioso
+      if (silentPoll && this._knownOrderIds.size > 0) {
+        const newPendingOrders = safeOrders.filter(o => o.status === 'pendiente' && !this._knownOrderIds.has(o.id));
+        if (newPendingOrders.length > 0) {
+          window.gmSound?.('orderSuccess');
+          window.app?.showToast('¡Tenés un nuevo pedido pendiente de confirmar!', 'success');
+          this.sendBrowserOrderNotification(newPendingOrders[0]);
+        }
+      }
+      this._knownOrderIds = new Set(safeOrders.map(o => o.id));
+      this.sellerOrdersCache = safeOrders;
 
       const countEl = document.getElementById('stat-total-orders');
-      if (countEl) countEl.textContent = orders.length;
+      if (countEl) countEl.textContent = safeOrders.length;
 
-      if (orders.length === 0) {
-        container.innerHTML = `
-          <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 14px; padding: 36px 20px; text-align: center; color: var(--text-muted);">
-            <div style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:rgba(200,169,106,0.1);color:var(--primary);margin-bottom:10px;">${this.icon('package', 22)}</div>
-            <strong style="color: var(--text-main); display: block; margin-bottom: 4px;">Aún no tenés pedidos recibidos</strong>
-            <span style="font-size: 0.84rem;">Cuando los clientes realicen pedidos a tu local, aparecerán acá con acceso directo a WhatsApp.</span>
-          </div>
-        `;
-        return;
+      // Actualizar KPI de ventas registradas del local (neto merchantPayout o total)
+      const revenue = safeOrders
+        .filter(o => !['reembolsado'].includes(o.status))
+        .reduce((sum, o) => sum + (Number(o.merchantPayout || o.subtotal || o.total || 0)), 0);
+      const revEl = document.getElementById('stat-business-rating');
+      const revLblEl = document.getElementById('stat-business-rating-label');
+      if (revEl) revEl.textContent = `$${revenue.toLocaleString('es-AR')}`;
+      if (revLblEl) revLblEl.textContent = 'Neto registrado';
+
+      // Actualizar badge de pedidos pendientes en la pestaña
+      const pendingCount = safeOrders.filter(o => (o.status || 'pendiente') === 'pendiente').length;
+      const pendingBadge = document.getElementById('seller-pending-orders-badge');
+      if (pendingBadge) {
+        pendingBadge.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+        pendingBadge.textContent = pendingCount > 9 ? '9+' : String(pendingCount);
       }
 
-      container.innerHTML = orders.map(o => {
-        const servicePercent = this.getStandardServiceFeePercent();
-        const safeOrderId = /^[A-Za-z0-9_-]{1,80}$/.test(String(o.id)) ? String(o.id) : '';
-        const validOrderStatuses = ['pendiente', 'en_preparacion', 'despachado', 'entregado', 'en_disputa', 'reembolsado', 'disputa_cerrada'];
-        const status = validOrderStatuses.includes(o.status)
-          ? o.status
-          : 'pendiente';
-        const customerWaPhone = window.formatWhatsAppPhone
-          ? window.formatWhatsAppPhone(o.customerPhone, '')
-          : String(o.customerPhone || '').replace(/\D/g, '');
-        const itemsMarkup = (Array.isArray(o.items) ? o.items : []).map(item => `
-          <div style="margin-top: 5px;">
-            <strong>${Number(item.quantity) || 0}x ${window.app.escapeHTML(item.product?.name || 'Producto')}</strong>
-            ${item.customization?.flavor ? ` · Gusto: ${window.app.escapeHTML(item.customization.flavor)}` : ''}
-            ${item.customization?.dedication ? ` · Dedicatoria: ${window.app.escapeHTML(item.customization.dedication)}` : ''}
-            ${item.customization?.note ? ` · Nota: ${window.app.escapeHTML(item.customization.note)}` : ''}
-            ${item.customization?.candle ? ' · Velita incluida' : ''}
-          </div>
-        `).join('');
+      // Actualizar conteos en los chips de filtro
+      const filterBar = document.getElementById('seller-orders-filter-bar');
+      if (filterBar) {
+        const counts = {
+          all: safeOrders.length,
+          pendiente: pendingCount,
+          en_preparacion: safeOrders.filter(o => o.status === 'en_preparacion').length,
+          despachado: safeOrders.filter(o => o.status === 'despachado').length,
+          entregado: safeOrders.filter(o => o.status === 'entregado').length
+        };
+        const labels = {
+          all: 'Todos',
+          pendiente: 'Pendientes',
+          en_preparacion: 'En preparación',
+          despachado: 'En camino / Listos',
+          entregado: 'Entregados'
+        };
+        filterBar.querySelectorAll('[data-order-filter]').forEach(btn => {
+          const key = btn.dataset.orderFilter;
+          btn.textContent = `${labels[key] || key}${counts[key] ? ` (${counts[key]})` : ''}`;
+        });
+      }
+
+      this.renderFilteredSellerOrders();
+      if (manualRefresh) {
+        window.app?.showToast('Pedidos actualizados', 'success');
+      }
+    } catch (e) {
+      if (!silentPoll) {
+        container.innerHTML = '<div style="color: #F87171;">No se pudieron cargar los pedidos. Comprueba tu conexión e inténtalo nuevamente.</div>';
+      }
+      console.warn('Error cargando pedidos:', e);
+    }
+  }
+
+  setSellerOrderFilter(filter, btn) {
+    this.sellerOrderFilter = filter || 'all';
+    document.querySelectorAll('#seller-orders-filter-bar .dispute-filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    window.gmSound?.('tap');
+    this.renderFilteredSellerOrders();
+  }
+
+  renderFilteredSellerOrders() {
+    const container = document.getElementById('seller-orders-list');
+    if (!container || !this.currentBusiness) return;
+
+    const allOrders = this.sellerOrdersCache || [];
+    if (allOrders.length === 0) {
+      container.innerHTML = `
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 14px; padding: 36px 20px; text-align: center; color: var(--text-muted);">
+          <div style="display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;background:rgba(200,169,106,0.1);color:var(--primary);margin-bottom:10px;">${this.icon('package', 22)}</div>
+          <strong style="color: var(--text-main); display: block; margin-bottom: 4px;">Aún no tenés pedidos recibidos</strong>
+          <span style="font-size: 0.84rem; display: block; max-width: 420px; margin: 0 auto 14px;">Cuando los clientes realicen pedidos a tu local, aparecerán acá en tiempo real con botón de aceptación rápida y acceso a WhatsApp.</span>
+          <button type="button" class="seller-action-pill" style="margin: 0 auto;" onclick="window.sellerPortal.copyStoreShareLink()">
+            ${this.icon('link', 14)} Compartir link de mi tienda
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    const filtered = this.sellerOrderFilter === 'all'
+      ? allOrders
+      : allOrders.filter(o => (o.status || 'pendiente') === this.sellerOrderFilter);
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div style="text-align: center; padding: 28px; color: var(--text-muted); border: 1px dashed var(--border-color); border-radius: 12px;">No hay pedidos en este estado.</div>';
+      return;
+    }
+
+    const statusHuman = {
+      pendiente: 'Pendiente',
+      en_preparacion: 'En preparación',
+      despachado: 'En camino / Listo',
+      entregado: 'Entregado',
+      en_disputa: 'En disputa',
+      reembolsado: 'Reembolsado',
+      disputa_cerrada: 'Disputa cerrada'
+    };
+
+    const nextStepMap = (status, deliveryType) => {
+      if (status === 'pendiente') return { next: 'en_preparacion', label: 'Aceptar y preparar', icon: 'chef' };
+      if (status === 'en_preparacion') return { next: 'despachado', label: deliveryType === 'pickup' ? 'Marcar listo para retirar' : 'Marcar en camino', icon: 'delivery' };
+      if (status === 'despachado') return { next: 'entregado', label: deliveryType === 'pickup' ? 'Confirmar retiro' : 'Marcar entregado', icon: 'check-circle' };
+      return null;
+    };
+
+    container.innerHTML = filtered.map(o => {
+      const servicePercent = this.getStandardServiceFeePercent();
+      const safeOrderId = /^[A-Za-z0-9_-]{1,80}$/.test(String(o.id)) ? String(o.id) : '';
+      const validOrderStatuses = ['pendiente', 'en_preparacion', 'despachado', 'entregado', 'en_disputa', 'reembolsado', 'disputa_cerrada'];
+      const status = validOrderStatuses.includes(o.status) ? o.status : 'pendiente';
+      const customerWaPhone = window.formatWhatsAppPhone
+        ? window.formatWhatsAppPhone(o.customerPhone, '')
+        : String(o.customerPhone || '').replace(/\D/g, '');
+      const nextStep = nextStepMap(status, o.deliveryType);
+      const gift = o.giftDetails && o.giftDetails.isGift ? o.giftDetails : null;
+
+      const itemsMarkup = (Array.isArray(o.items) ? o.items : []).map(item => {
+        const extrasList = Array.isArray(item.customization?.extras) && item.customization.extras.length > 0
+          ? `<div style="margin-left: 12px; color: var(--primary); font-size: 0.78rem;">+ Extras: ${item.customization.extras.map(ex => `${window.app.escapeHTML(ex.name)} ($${Number(ex.price || 0).toLocaleString('es-AR')})`).join(', ')}</div>`
+          : '';
         return `
-        <div class="seller-order-card">
-          <div class="seller-order-header">
-            <div>
-              <strong style="color: #FFF; font-size: 0.95rem;">Pedido #${window.app.escapeHTML(String(o.id))}</strong>
-              <div style="font-size: 0.76rem; color: #8CA093;">${window.app.escapeHTML(new Date(o.createdAt).toLocaleString('es-AR'))}</div>
-            </div>
-            <span class="status-badge status-${status}">${window.app.escapeHTML(status)}</span>
-          </div>
-
-          <div style="font-size: 0.85rem; color: #E5EBE7; background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px;">
-            <strong>Cliente:</strong> ${window.app.escapeHTML(o.customerName || 'Cliente')} (${window.app.escapeHTML(o.customerPhone || 'Sin tel')})<br>
-            <strong>Entrega:</strong> ${window.app.escapeHTML(o.deliveryType || 'delivery')} — ${window.app.escapeHTML(o.customerAddress || o.address || 'Garín')}<br>
-            ${o.deliveryTime ? `<strong>Horario solicitado:</strong> ${window.app.escapeHTML(o.deliveryTime)}<br>` : ''}
-            ${o.comments ? `<strong>Indicaciones:</strong> ${window.app.escapeHTML(o.comments)}<br>` : ''}
-            <strong>Productos:</strong>${itemsMarkup || ' Sin detalle'}<br>
-            <strong>Total del pedido (pago no verificado):</strong> <span style="color: var(--primary); font-weight: 700;">$${Number(o.total || 0).toLocaleString('es-AR')}</span>
-            ${o.isPromoOrder || (Number(o.serviceFee || 0) === 0 && Number(o.waivedServiceFee || 0) > 0)
-              ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--success); font-weight: 600;">Mes bonificado activo: 0% cargo de servicio (recibís el 100% de tu precio habitual · ahorro comprador: $${Number(o.waivedServiceFee || 0).toLocaleString('es-AR')})</div>`
-              : (Number(o.serviceFee || 0) > 0
-                ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--text-muted);">Neto correspondiente a tu local (precio + envío): <strong style="color:var(--text-main);">$${Number(o.merchantPayout || (Number(o.total || 0) - Number(o.serviceFee || 0))).toLocaleString('es-AR')}</strong> · Cargo de servicio GOD MARKET (${servicePercent}%): $${Number(o.serviceFee).toLocaleString('es-AR')}. El pago y la liquidación se coordinan por fuera de la plataforma.</div>`
-                : '')}
-          </div>
-
-          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between;">
-            ${customerWaPhone ? `
-              <a href="https://wa.me/${customerWaPhone}?text=Hola%20${encodeURIComponent(o.customerName || '')},%20somos%20${encodeURIComponent(this.currentBusiness.name)}%20de%20GOD%20MARKET%20por%20tu%20pedido%20%23${encodeURIComponent(safeOrderId)}" target="_blank" rel="noopener noreferrer" class="seller-action-pill" style="background: rgba(104, 185, 142, 0.14); border-color: rgba(104, 185, 142, 0.34); color: var(--success);">
-                ${this.icon('whatsapp', 14)} Escribir por WhatsApp
-              </a>
-            ` : ''}
-
-            ${safeOrderId ? `
-              <select onchange="window.sellerPortal.updateOrderStatus(${this.escapeJSAttribute(safeOrderId)}, this.value)" style="background: rgba(0,0,0,0.35); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; padding: 6px 10px; font-size: 0.8rem;">
-                <option value="pendiente" ${status === 'pendiente' ? 'selected' : ''}>Pendiente</option>
-                <option value="en_preparacion" ${status === 'en_preparacion' ? 'selected' : ''}>En preparación</option>
-                <option value="despachado" ${status === 'despachado' ? 'selected' : ''}>Despachado</option>
-                <option value="entregado" ${status === 'entregado' ? 'selected' : ''}>Entregado</option>
-                ${status === 'en_disputa' ? '<option value="en_disputa" selected>En disputa</option>' : ''}
-                ${status === 'reembolsado' ? '<option value="reembolsado" selected>Reembolsado</option>' : ''}
-                ${status === 'disputa_cerrada' ? '<option value="disputa_cerrada" selected>Disputa cerrada</option>' : ''}
-              </select>
-            ` : '<span>Pedido sin identificador válido</span>'}
-          </div>
+        <div style="margin-top: 5px;">
+          <strong>${Number(item.quantity) || 0}x ${window.app.escapeHTML(item.product?.name || 'Producto')}</strong>
+          ${item.customization?.beverage ? ` · Infusión: ${window.app.escapeHTML(item.customization.beverage)}` : ''}
+          ${item.customization?.flavor ? ` · Opción: ${window.app.escapeHTML(item.customization.flavor)}` : ''}
+          ${item.customization?.dedication ? ` · Tarjeta: "${window.app.escapeHTML(item.customization.dedication)}"${item.customization.isAnonymous ? ' (Anónimo)' : (item.customization.cardSignature ? ` — De: ${window.app.escapeHTML(item.customization.cardSignature)}` : '')}` : ''}
+          ${item.customization?.note ? ` · Nota: ${window.app.escapeHTML(item.customization.note)}` : ''}
+          ${item.customization?.candle ? ' · Velita incluida' : ''}
+          ${extrasList}
         </div>
       `;
       }).join('');
 
-    } catch (e) {
-      container.innerHTML = '<div style="color: #F87171;">No se pudieron cargar los pedidos. Comprueba tu conexión e inténtalo nuevamente.</div>';
-      console.warn('Error cargando pedidos:', e);
+      const giftMarkup = gift ? `
+        <div class="seller-order-gift-banner">
+          <div class="gm-inline-label" style="font-weight: 700; color: var(--primary); margin-bottom: 4px;">
+            ${this.icon('gift', 15)}
+            <span>DESAYUNO REGALO SORPRESA</span>
+          </div>
+          <div><strong>Recibe:</strong> ${window.app.escapeHTML(gift.recipientName || 'A confirmar')}${gift.recipientPhone ? ` · Tel: ${window.app.escapeHTML(gift.recipientPhone)}` : ''}</div>
+          <div><strong>Coordinación:</strong> ${gift.contactPreference === 'notify_recipient' ? 'Se puede avisar sutilmente al destinatario antes de entregar' : 'Sorpresa total (coordinar solo con el comprador)'}</div>
+          ${gift.cardMessage ? `<div><strong>Tarjeta impresa:</strong> "${window.app.escapeHTML(gift.cardMessage)}" ${gift.isAnonymous ? '<em>(Anónimo)</em>' : (gift.cardSignature ? `— De: ${window.app.escapeHTML(gift.cardSignature)}` : '')}</div>` : ''}
+        </div>
+      ` : '';
+
+      const waStatusMsg = status === 'pendiente'
+        ? `Hola ${o.customerName || ''}, somos ${this.currentBusiness.name} (GOD MARKET). ¡Recibimos tu pedido #${safeOrderId} y ya lo estamos confirmando!`
+        : status === 'en_preparacion'
+          ? `Hola ${o.customerName || ''}, te avisamos desde ${this.currentBusiness.name} que ya estamos preparando tu pedido #${safeOrderId}.`
+          : status === 'despachado'
+            ? `Hola ${o.customerName || ''}, tu pedido #${safeOrderId} de ${this.currentBusiness.name} ${o.deliveryType === 'pickup' ? 'ya está listo para retirar' : 'salió en camino'}!`
+            : `Hola ${o.customerName || ''}, te escribimos desde ${this.currentBusiness.name} por tu pedido #${safeOrderId}.`;
+
+      return `
+      <div class="seller-order-card ${status === 'pendiente' ? 'is-urgent-pending' : ''}">
+        <div class="seller-order-header">
+          <div>
+            <strong style="color: #FFF; font-size: 0.96rem;">Pedido #${window.app.escapeHTML(String(o.id))}</strong>
+            <div style="font-size: 0.76rem; color: #8CA093;">${window.app.escapeHTML(new Date(o.createdAt).toLocaleString('es-AR'))} · ${o.deliveryType === 'pickup' ? 'Retiro en local' : 'Envío a domicilio'}</div>
+          </div>
+          <span class="status-badge status-${status}">${window.app.escapeHTML(statusHuman[status] || status)}</span>
+        </div>
+
+        ${giftMarkup}
+
+        <div style="font-size: 0.85rem; color: #E5EBE7; background: rgba(0,0,0,0.25); padding: 12px; border-radius: 10px; line-height: 1.55;">
+          <strong>Comprador:</strong> ${window.app.escapeHTML(o.customerName || 'Cliente')} (${window.app.escapeHTML(o.customerPhone || 'Sin tel')})<br>
+          <strong>Entrega:</strong> ${o.deliveryType === 'pickup' ? 'Retiro en local' : 'Envío a domicilio'} — ${window.app.escapeHTML(o.customerAddress || o.address || 'Garín')}<br>
+          ${o.deliveryTime ? `<strong>Fecha / Franja:</strong> <span style="color: var(--primary); font-weight: 600;">${window.app.escapeHTML(o.deliveryTime)}</span><br>` : ''}
+          ${o.comments ? `<strong>Indicaciones:</strong> ${window.app.escapeHTML(o.comments)}<br>` : ''}
+          <strong>Productos:</strong>${itemsMarkup || ' Sin detalle'}<br>
+          <strong>Total del pedido (pago a verificar por fuera):</strong> <span style="color: var(--primary); font-weight: 700;">$${Number(o.total || 0).toLocaleString('es-AR')}</span>
+          ${o.isPromoOrder || (Number(o.serviceFee || 0) === 0 && Number(o.waivedServiceFee || 0) > 0)
+            ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--success); font-weight: 600;">Mes bonificado activo: 0% cargo de servicio (recibís el 100% de tu precio habitual)</div>`
+            : (Number(o.serviceFee || 0) > 0
+              ? `<div style="margin-top: 4px; font-size: 0.78rem; color: var(--text-muted);">Neto de tu local (precio + envío): <strong style="color:var(--text-main);">$${Number(o.merchantPayout || (Number(o.total || 0) - Number(o.serviceFee || 0))).toLocaleString('es-AR')}</strong> · Cargo GOD MARKET (${servicePercent}%): $${Number(o.serviceFee).toLocaleString('es-AR')}.</div>`
+              : '')}
+        </div>
+
+        <div class="seller-order-actions-row">
+          ${safeOrderId && nextStep ? `
+            <button type="button" class="btn-order-next-step" onclick="window.sellerPortal.updateOrderStatus(${this.escapeJSAttribute(safeOrderId)}, ${this.escapeJSAttribute(nextStep.next)})">
+              ${this.icon(nextStep.icon, 15)}
+              <span>${nextStep.label}</span>
+            </button>
+          ` : ''}
+
+          ${customerWaPhone ? `
+            <a href="https://api.whatsapp.com/send?phone=${customerWaPhone}&text=${encodeURIComponent(waStatusMsg)}" target="_blank" rel="noopener noreferrer" class="seller-action-pill" style="background: rgba(104, 185, 142, 0.14); border-color: rgba(104, 185, 142, 0.34); color: var(--success);">
+              ${this.icon('whatsapp', 14)} Avisar por WhatsApp
+            </a>
+          ` : ''}
+
+          ${safeOrderId ? `
+            <button type="button" class="seller-action-pill" onclick="window.sellerPortal.printOrderComanda(${this.escapeJSAttribute(safeOrderId)})" title="Imprimir comanda de cocina y tarjeta dedicatoria">
+              ${this.icon('printer', 14)} Comanda
+            </button>
+          ` : ''}
+
+          ${safeOrderId ? `
+            <select aria-label="Cambiar estado del pedido" onchange="window.sellerPortal.updateOrderStatus(${this.escapeJSAttribute(safeOrderId)}, this.value)" style="background: rgba(0,0,0,0.35); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 8px; padding: 7px 10px; font-size: 0.8rem; margin-left: auto;">
+              <option value="pendiente" ${status === 'pendiente' ? 'selected' : ''}>Pendiente</option>
+              <option value="en_preparacion" ${status === 'en_preparacion' ? 'selected' : ''}>En preparación</option>
+              <option value="despachado" ${status === 'despachado' ? 'selected' : ''}>En camino / Listo</option>
+              <option value="entregado" ${status === 'entregado' ? 'selected' : ''}>Entregado</option>
+              ${status === 'en_disputa' ? '<option value="en_disputa" selected>En disputa</option>' : ''}
+              ${status === 'reembolsado' ? '<option value="reembolsado" selected>Reembolsado</option>' : ''}
+              ${status === 'disputa_cerrada' ? '<option value="disputa_cerrada" selected>Disputa cerrada</option>' : ''}
+            </select>
+          ` : '<span>Pedido sin identificador válido</span>'}
+        </div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  printOrderComanda(orderId) {
+    const order = (this.sellerOrdersCache || []).find(o => o.id === orderId);
+    if (!order || !this.currentBusiness) return;
+    const esc = v => window.app ? window.app.escapeHTML(String(v || '')) : String(v || '');
+    const gift = order.giftDetails && order.giftDetails.isGift ? order.giftDetails : null;
+
+    const itemLines = (order.items || []).map(it => {
+      const extrasStr = Array.isArray(it.customization?.extras) && it.customization.extras.length > 0
+        ? `<div style="margin-left:14px;font-size:12px;">+ Extras: ${it.customization.extras.map(ex => esc(ex.name)).join(', ')}</div>`
+        : '';
+      return `
+        <div style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed #999;">
+          <strong style="font-size:15px;">${Number(it.quantity) || 1}x ${esc(it.product?.name || 'Producto')}</strong>
+          ${it.customization?.beverage ? `<div style="font-size:12px;">• Infusión: ${esc(it.customization.beverage)}</div>` : ''}
+          ${it.customization?.flavor ? `<div style="font-size:12px;">• Opción: ${esc(it.customization.flavor)}</div>` : ''}
+          ${it.customization?.candle ? `<div style="font-size:12px;">• INCLUIR VELITA DE CUMPLEAÑOS</div>` : ''}
+          ${it.customization?.note ? `<div style="font-size:12px;">• Nota cocina: ${esc(it.customization.note)}</div>` : ''}
+          ${extrasStr}
+        </div>
+      `;
+    }).join('');
+
+    const itemDedications = (order.items || [])
+      .filter(it => it.customization && it.customization.dedication)
+      .map(it => ({
+        text: it.customization.dedication,
+        sign: it.customization.isAnonymous ? 'Anónimo' : (it.customization.cardSignature || '')
+      }));
+    const cardToPrint = gift && gift.cardMessage
+      ? { text: gift.cardMessage, sign: gift.isAnonymous ? 'Anónimo' : (gift.cardSignature || '') }
+      : (itemDedications[0] || null);
+
+    const cardBoxHtml = cardToPrint ? `
+      <div style="margin-top:18px;border:2px dashed #333;padding:16px;text-align:center;border-radius:8px;">
+        <div style="font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">TARJETA DEDICATORIA PARA RECORTAR</div>
+        <div style="font-family:Georgia,serif;font-style:italic;font-size:18px;line-height:1.4;margin-bottom:8px;">“${esc(cardToPrint.text)}”</div>
+        ${cardToPrint.sign ? `<div style="font-size:13px;font-weight:bold;">— ${esc(cardToPrint.sign)}</div>` : ''}
+      </div>
+    ` : '';
+
+    const html = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Comanda #${esc(order.id)}</title>
+      <style>body{font-family:Arial,sans-serif;max-width:380px;margin:16px auto;color:#111;line-height:1.45;}h2{margin:0 0 4px;}@media print{.no-print{display:none;}}</style>
+    </head><body>
+      <div class="no-print" style="margin-bottom:12px;text-align:right;"><button onclick="window.print()" style="padding:8px 14px;font-weight:bold;cursor:pointer;">Imprimir comanda</button></div>
+      <h2>${esc(this.currentBusiness.name)}</h2>
+      <div style="font-size:13px;margin-bottom:10px;"><strong>COMANDA #${esc(order.id)}</strong> · ${esc(new Date(order.createdAt).toLocaleString('es-AR'))}</div>
+      <div style="padding:8px;border:1px solid #111;margin-bottom:12px;font-size:13px;">
+        <div><strong>Entrega:</strong> ${order.deliveryType === 'pickup' ? 'RETIRO EN LOCAL' : 'ENVÍO A DOMICILIO'}</div>
+        <div><strong>Horario:</strong> ${esc(order.deliveryTime || 'Lo antes posible')}</div>
+        <div><strong>Dirección:</strong> ${esc(order.customerAddress || 'Retiro en local')}</div>
+        <div><strong>Comprador:</strong> ${esc(order.customerName)} (${esc(order.customerPhone)})</div>
+        ${gift ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #999;"><strong>*** REGALO SORPRESA ***</strong><br>Recibe: ${esc(gift.recipientName)}${gift.recipientPhone ? ` (${esc(gift.recipientPhone)})` : ''}<br>Aviso: ${gift.contactPreference === 'notify_recipient' ? 'Avisar sutilmente al destinatario' : 'SORPRESA TOTAL (solo avisar comprador)'}</div>` : ''}
+        ${order.comments ? `<div style="margin-top:6px;"><strong>Indicaciones:</strong> ${esc(order.comments)}</div>` : ''}
+      </div>
+      <div>${itemLines}</div>
+      <div style="font-size:15px;font-weight:bold;margin-top:10px;">Total: $${Number(order.total || 0).toLocaleString('es-AR')} (${esc(order.paymentMethod)})</div>
+      ${cardBoxHtml}
+    </body></html>`;
+
+    const win = window.open('', '_blank', 'width=460,height=680');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+    } else {
+      const plain = `COMANDA #${order.id} · ${order.deliveryTime || 'Lo antes posible'}\nCliente: ${order.customerName} (${order.customerPhone})\nDirección: ${order.customerAddress}\nTotal: $${Number(order.total || 0).toLocaleString('es-AR')}`;
+      navigator.clipboard?.writeText(plain);
+      window.app?.showToast('Comanda copiada al portapapeles', 'success');
     }
   }
 
@@ -919,6 +1617,7 @@ class SellerPortalManager {
   }
 
   openAddProductModal() {
+    window.adminManager?.resetFormForCreate?.();
     if (window.adminManager && typeof window.adminManager.populateBusinessSelect === 'function') {
       window.adminManager.populateBusinessSelect();
     }
@@ -1016,8 +1715,80 @@ class SellerPortalManager {
     if (tabName === 'products') this.renderSellerProducts();
     if (tabName === 'orders') this.renderSellerOrders();
     if (tabName === 'coverage') this.initDashboardCoverageMap();
-    if (tabName === 'promo') this.loadPromoAdmin();
+    if (tabName === 'promo') this.renderSellerOwnPromoOverview();
     if (tabName === 'disputes') this.loadDisputes();
+  }
+
+  renderSellerOwnPromoOverview() {
+    const container = document.getElementById('seller-own-promo-overview');
+    if (!container || !this.currentBusiness) return;
+
+    const state = this.getLiveCurrentBusinessPromoState();
+    const servicePercent = this.getStandardServiceFeePercent();
+    const samplePrice = 20000;
+    const traditionalNet = Math.round(samplePrice * 0.72); // Apps tradicionales cobran ~28% al comercio
+
+    let statusTitle = 'Tu negocio siempre conserva el 100% de su precio de mostrador';
+    let statusBody = `En GOD MARKET nunca descontamos comisiones de tu venta. En un desayuno de $${samplePrice.toLocaleString('es-AR')}, recibís $${samplePrice.toLocaleString('es-AR')} completos (frente a ~$${traditionalNet.toLocaleString('es-AR')} en apps tradicionales que descuentan ~28%).`;
+    if (state && state.promoState === 'pending_first_product') {
+      statusTitle = '¡Tenés 30 días de 0% servicio listos para activar!';
+      statusBody = `Cuando subas tu 1° desayuno con foto, arranca tu mes de lanzamiento: tus clientes pagan exactamente tu precio de local sin el ${servicePercent}% de servicio.`;
+    } else if (state && state.promoState === 'active') {
+      statusTitle = 'Tu Mes Lanzamiento (0% servicio) está activo';
+      statusBody = `Tus clientes compran al mismo precio que en tu local sin recargos. Compartí el link de tu tienda en redes para aprovechar cada día del beneficio.`;
+    }
+
+    container.innerHTML = `
+      <div class="seller-benefit-grid">
+        <div class="seller-benefit-card highlight">
+          <div class="gm-inline-label" style="color: var(--primary); font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px;">
+            ${this.icon('award', 14)}
+            <span>Estado de tu beneficio</span>
+          </div>
+          <h4 style="color: var(--cream); font-size: 1.08rem; margin-bottom: 8px;">${statusTitle}</h4>
+          <p style="color: var(--cream-muted); font-size: 0.84rem; line-height: 1.55; margin-bottom: 14px;">${statusBody}</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="btn-add-prod" style="padding: 8px 14px; font-size: 0.82rem;" onclick="window.sellerPortal.copyStoreShareLink()">
+              ${this.icon('link', 14)} Copiar link de mi tienda
+            </button>
+            <button type="button" class="seller-action-pill" onclick="window.sellerPortal.shareStoreOnWhatsApp()">
+              ${this.icon('whatsapp', 14)} Difundir en WhatsApp
+            </button>
+          </div>
+        </div>
+
+        <div class="seller-benefit-card">
+          <div class="gm-inline-label" style="color: var(--success); font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px;">
+            ${this.icon('cash', 14)}
+            <span>Simulador de ganancia real</span>
+          </div>
+          <div class="seller-margin-compare">
+            <div class="margin-row">
+              <span>Tu desayuno publicado</span>
+              <strong>$${samplePrice.toLocaleString('es-AR')}</strong>
+            </div>
+            <div class="margin-row is-good">
+              <span>Recibís en GOD MARKET (0% comisión al local)</span>
+              <strong>$${samplePrice.toLocaleString('es-AR')}</strong>
+            </div>
+            <div class="margin-row is-muted">
+              <span>Recibirías en apps tradicionales (~28% comisión)</span>
+              <span>$${traditionalNet.toLocaleString('es-AR')}</span>
+            </div>
+          </div>
+          <p style="font-size: 0.76rem; color: var(--text-muted); margin-top: 10px; line-height: 1.45;">
+            Ahorrás <strong>$${(samplePrice - traditionalNet).toLocaleString('es-AR')}</strong> por cada box vendido y podés recibir transferencia directa a tu alias.
+          </p>
+        </div>
+      </div>
+    `;
+  }
+
+  async toggleAdminToolsPrompt() {
+    const adminContainer = document.getElementById('promo-admin-container');
+    if (adminContainer) adminContainer.style.display = 'block';
+    await this.loadPromoAdmin();
+    this.syncAdminTabVisibility();
   }
 
   // ============================================================================
@@ -1032,8 +1803,21 @@ class SellerPortalManager {
     this.dashLng = this.currentBusiness.lng !== undefined ? this.currentBusiness.lng : -58.73665;
     this.dashRadius = this.currentBusiness.deliveryRadiusKm !== undefined ? this.currentBusiness.deliveryRadiusKm : 5.0;
 
+    const nameInput = document.getElementById('dash-profile-name');
+    const taglineInput = document.getElementById('dash-profile-tagline');
+    const descInput = document.getElementById('dash-profile-description');
+    const coverPreview = document.getElementById('dash-cover-preview');
     const addrInput = document.getElementById('dash-coverage-address');
     const neighInput = document.getElementById('dash-coverage-neighborhood');
+    if (nameInput) nameInput.value = this.currentBusiness.name || '';
+    if (taglineInput) taglineInput.value = this.currentBusiness.tagline || '';
+    if (descInput) descInput.value = this.currentBusiness.description || '';
+    if (coverPreview) {
+      coverPreview.src = window.app
+        ? window.app.safeImageUrl(this.currentBusiness.cover, 'assets/images/hero_breakfast.webp')
+        : (this.currentBusiness.cover || 'assets/images/hero_breakfast.webp');
+    }
+    this.pendingCoverUrl = null;
     if (addrInput) addrInput.value = this.currentBusiness.address || '';
     if (neighInput) neighInput.value = this.currentBusiness.neighborhood || '';
     const transferAliasInput = document.getElementById('dash-transfer-alias');
@@ -1042,12 +1826,20 @@ class SellerPortalManager {
     if (transferHolderInput) transferHolderInput.value = this.currentBusiness.transferAccountHolder || '';
     const phoneInput = document.getElementById('dash-coverage-phone');
     const deliveryFeeInput = document.getElementById('dash-coverage-delivery-fee');
+    const freeShippingInput = document.getElementById('dash-coverage-free-shipping');
     const scheduleInput = document.getElementById('dash-coverage-schedule');
     const deliveryTimeInput = document.getElementById('dash-coverage-delivery-time');
+    const scheduledToggle = document.getElementById('dash-accepts-scheduled');
+    const cutoffSelect = document.getElementById('dash-cutoff-hour');
+    const dailyLimitInput = document.getElementById('dash-daily-limit');
     if (phoneInput) phoneInput.value = this.currentBusiness.phone || '';
     if (deliveryFeeInput) deliveryFeeInput.value = this.currentBusiness.deliveryFee !== undefined ? this.currentBusiness.deliveryFee : 1500;
+    if (freeShippingInput) freeShippingInput.value = this.currentBusiness.freeShippingFrom !== undefined ? this.currentBusiness.freeShippingFrom : 45000;
     if (scheduleInput) scheduleInput.value = this.currentBusiness.schedule || '';
     if (deliveryTimeInput) deliveryTimeInput.value = this.currentBusiness.deliveryTime || '';
+    if (scheduledToggle) scheduledToggle.checked = this.currentBusiness.acceptsScheduledOrders !== false;
+    if (cutoffSelect) cutoffSelect.value = (this.currentBusiness.orderCutoffHour !== null && this.currentBusiness.orderCutoffHour !== undefined) ? String(this.currentBusiness.orderCutoffHour) : '';
+    if (dailyLimitInput) dailyLimitInput.value = this.currentBusiness.dailyOrderLimit !== undefined ? this.currentBusiness.dailyOrderLimit : 0;
 
     this.updateDashboardRadius(this.dashRadius);
     if (!window.L) return;
@@ -1153,9 +1945,28 @@ class SellerPortalManager {
     );
   }
 
+  async handleCoverPhotoUpload(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    window.app?.showToast('Subiendo foto de portada...', 'info');
+    try {
+      const uploadedUrl = await window.cloudinaryService.uploadImage(file);
+      this.pendingCoverUrl = uploadedUrl;
+      const preview = document.getElementById('dash-cover-preview');
+      if (preview) preview.src = uploadedUrl;
+      window.gmSound?.('success');
+      window.app?.showToast('Portada cargada. Tocá "Guardar cambios" para aplicarla.', 'success');
+    } catch (err) {
+      window.app?.showToast('No se pudo cargar la imagen de portada.', 'error');
+    }
+  }
+
   async saveCoverageSettings() {
     if (!this.currentBusiness) return;
 
+    const name = document.getElementById('dash-profile-name')?.value.trim() || this.currentBusiness.name;
+    const tagline = document.getElementById('dash-profile-tagline')?.value.trim() || this.currentBusiness.tagline;
+    const description = document.getElementById('dash-profile-description')?.value.trim() || this.currentBusiness.description;
     const address = document.getElementById('dash-coverage-address')?.value.trim() || this.currentBusiness.address;
     const neighborhood = document.getElementById('dash-coverage-neighborhood')?.value.trim() || this.currentBusiness.neighborhood;
     const transferAlias = document.getElementById('dash-transfer-alias')?.value.trim() || '';
@@ -1165,16 +1976,31 @@ class SellerPortalManager {
     const deliveryFee = feeRaw !== undefined && feeRaw !== '' && Number.isFinite(Number(feeRaw))
       ? Math.max(0, Number(feeRaw))
       : (this.currentBusiness.deliveryFee !== undefined ? this.currentBusiness.deliveryFee : 1500);
+    const freeShipRaw = document.getElementById('dash-coverage-free-shipping')?.value;
+    const freeShippingFrom = freeShipRaw !== undefined && freeShipRaw !== '' && Number.isFinite(Number(freeShipRaw))
+      ? Math.max(0, Number(freeShipRaw))
+      : (this.currentBusiness.freeShippingFrom !== undefined ? this.currentBusiness.freeShippingFrom : 45000);
+    const acceptsScheduledOrders = document.getElementById('dash-accepts-scheduled')?.checked !== false;
+    const cutoffRaw = document.getElementById('dash-cutoff-hour')?.value ?? '';
+    const orderCutoffHour = cutoffRaw === '' ? null : parseInt(cutoffRaw, 10);
+    const dailyLimitRaw = document.getElementById('dash-daily-limit')?.value;
+    const dailyOrderLimit = dailyLimitRaw !== undefined && dailyLimitRaw !== '' && Number.isFinite(Number(dailyLimitRaw))
+      ? Math.max(0, Math.floor(Number(dailyLimitRaw)))
+      : (this.currentBusiness.dailyOrderLimit || 0);
     const schedule = document.getElementById('dash-coverage-schedule')?.value.trim() || this.currentBusiness.schedule || '';
     const deliveryTime = document.getElementById('dash-coverage-delivery-time')?.value.trim() || this.currentBusiness.deliveryTime || '';
     const btn = document.getElementById('btn-save-dash-coverage');
 
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Guardando datos...';
+      btn.textContent = 'Guardando cambios...';
     }
 
     const updates = {
+      name,
+      tagline,
+      description,
+      ...(this.pendingCoverUrl ? { cover: this.pendingCoverUrl } : {}),
       lat: this.dashLat,
       lng: this.dashLng,
       deliveryRadiusKm: this.dashRadius,
@@ -1184,6 +2010,10 @@ class SellerPortalManager {
       transferAccountHolder,
       phone: phoneVal,
       deliveryFee,
+      freeShippingFrom,
+      acceptsScheduledOrders,
+      orderCutoffHour,
+      dailyOrderLimit,
       schedule,
       deliveryTime
     };
@@ -1202,6 +2032,7 @@ class SellerPortalManager {
       if (!res.ok) throw new Error(data.error || 'Error al actualizar');
 
       this.currentBusiness = data.business;
+      this.pendingCoverUrl = null;
       localStorage.setItem('godmarket_business', JSON.stringify(this.currentBusiness));
 
       // Actualizar en el catálogo en memoria de la app cliente
@@ -1218,15 +2049,15 @@ class SellerPortalManager {
 
       if (window.app && typeof window.app.showToast === 'function') {
         window.gmSound?.('success');
-        window.app.showToast(`Cobertura guardada · Radio de envío: ${this.dashRadius} km`);
+        window.app.showToast(`Perfil y envíos guardados · Radio: ${this.dashRadius} km`, 'success');
       }
     } catch (err) {
       console.error('Error guardando cobertura:', err);
-      alert('Error: ' + err.message);
+      window.app?.showToast(err.message || 'Error al guardar cambios', 'error');
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = 'Guardar cobertura y pagos';
+        btn.innerHTML = `${this.icon('save', 16)} <span>Guardar perfil, envíos y pagos</span>`;
       }
     }
   }
@@ -1245,6 +2076,10 @@ class SellerPortalManager {
 
   logout() {
     if (!confirm('¿Deseas cerrar la sesión de vendedor?')) return;
+    if (this.ordersPollInterval) {
+      clearInterval(this.ordersPollInterval);
+      this.ordersPollInterval = null;
+    }
     this.clearSavedSession();
     localStorage.setItem('godmarket_role', 'cliente');
     this.showCustomerMarketplace();

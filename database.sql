@@ -92,6 +92,16 @@ CREATE TABLE IF NOT EXISTS app_settings (
   data_json TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS reviews (
+  id VARCHAR(100) PRIMARY KEY,
+  order_id VARCHAR(100) NOT NULL UNIQUE,
+  business_id VARCHAR(100) NOT NULL,
+  rating INTEGER NOT NULL,
+  created_at VARCHAR(50),
+  data_json TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews (business_id);
+
 -- El acceso al proyecto se realiza desde el backend privado.
 -- Sin políticas, RLS deniega el acceso de las claves anon/authenticated.
 ALTER TABLE sellers ENABLE ROW LEVEL SECURITY;
@@ -100,5 +110,6 @@ ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE disputes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON TABLE sellers, businesses, products, orders, disputes, app_settings FROM anon, authenticated;
+REVOKE ALL ON TABLE sellers, businesses, products, orders, disputes, app_settings, reviews FROM anon, authenticated;

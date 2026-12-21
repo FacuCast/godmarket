@@ -1,5 +1,5 @@
-// Service Worker para GOD MARKET PWA (v29 - Editorial Seasonal Ornaments Preserving Brand Identity)
-const CACHE_NAME = 'godmarket-v29';
+// Service Worker para GOD MARKET PWA (v31 - Paid Extras, Capacity, Cutoff & Verified Reviews)
+const CACHE_NAME = 'godmarket-v31';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

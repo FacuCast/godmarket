@@ -69,6 +69,16 @@ class CheckoutHandler {
     return `ORD-${lastNum}${uniqueSuffix}`;
   }
 
+  getItemUnitPrice(item) {
+    if (!item || !item.product) return 0;
+    if (Number.isFinite(Number(item.unitPrice))) return Number(item.unitPrice);
+    const extras = item.customization && Array.isArray(item.customization.extras)
+      ? item.customization.extras
+      : [];
+    const extrasSum = extras.reduce((sum, ex) => sum + Math.max(0, Number(ex && ex.price) || 0), 0);
+    return (Number(item.product.price) || 0) + extrasSum;
+  }
+
   getTransferPayments(cart) {
     const businesses = new Map();
     cart.items.forEach(item => {
@@ -84,7 +94,7 @@ class CheckoutHandler {
         deliveryFee: Number.isFinite(Number(business?.deliveryFee)) ? Math.max(0, Number(business.deliveryFee)) : 1500,
         freeShippingFrom: Number.isFinite(Number(business?.freeShippingFrom)) ? Math.max(0, Number(business.freeShippingFrom)) : 45000
       };
-      current.subtotal += Number(item.product.price) * Number(item.quantity);
+      current.subtotal += this.getItemUnitPrice(item) * Number(item.quantity);
       businesses.set(businessId, current);
     });
 
@@ -163,15 +173,27 @@ class CheckoutHandler {
       const bizZone = item.product.businessNeighborhood ? ` (${item.product.businessNeighborhood})` : '';
       businessesSet.add(`${bizName}${bizZone}`);
 
-      const subtotal = item.product.price * item.quantity;
+      const subtotal = this.getItemUnitPrice(item) * item.quantity;
       itemsText += `\n• *${item.quantity}x ${item.product.name}* (${cart.formatCurrency(subtotal)})`;
       itemsText += `\n   ▫ _Local:_ ${bizName}${bizZone}`;
       
+      if (item.customization && item.customization.beverage) {
+        itemsText += `\n   ▫ _Infusión / Opción:_ ${item.customization.beverage}`;
+      }
+      if (item.customization && Array.isArray(item.customization.extras) && item.customization.extras.length > 0) {
+        const extrasStr = item.customization.extras
+          .map(ex => `${ex.name} (+${cart.formatCurrency(Number(ex.price) || 0)})`)
+          .join(', ');
+        itemsText += `\n   ▫ _Adicionales:_ ${extrasStr}`;
+      }
       if (item.customization && item.customization.flavor) {
         itemsText += `\n   ▫ _Gusto/Relleno:_ ${item.customization.flavor}`;
       }
       if (item.customization && item.customization.dedication) {
-        itemsText += `\n   ▫ _Dedicatoria:_ "${item.customization.dedication}"`;
+        const signText = item.customization.isAnonymous
+          ? ' (Anónimo)'
+          : (item.customization.cardSignature ? ` — De: ${item.customization.cardSignature}` : '');
+        itemsText += `\n   ▫ _Tarjeta dedicatoria:_ "${item.customization.dedication}"${signText}`;
       }
       if (item.customization && item.customization.candle) {
         itemsText += `\n   ▫ _Velita incluida:_ Sí`;
@@ -211,6 +233,11 @@ class CheckoutHandler {
         : ''}`
       : '';
 
+    const gift = formData.giftDetails && formData.giftDetails.isGift ? formData.giftDetails : null;
+    const giftBlock = gift
+      ? `\n\n◆ *DESAYUNO REGALO SORPRESA:*\n- *Recibe:* ${gift.recipientName || 'A confirmar'}${gift.recipientPhone ? `\n- *Tel. destinatario:* ${gift.recipientPhone}` : ''}\n- *Coordinación:* ${gift.contactPreference === 'notify_recipient' ? 'Pueden avisar sutilmente al destinatario antes de entregar' : 'Sorpresa total (avisar solo al comprador)'}${gift.cardMessage ? `\n- *Tarjeta impresa:* "${gift.cardMessage}"${gift.isAnonymous ? ' (Anónimo)' : (gift.cardSignature ? ` — De: ${gift.cardSignature}` : '')}` : ''}`
+      : '';
+
     const message = 
 `¡Hola GOD MARKET! ✦
 *NUEVO PEDIDO MARKETPLACE #${orderId}*
@@ -230,10 +257,10 @@ ${deliveryText}
 ━━━━━━━━━━━━━━━━━━━━
 
 ► *DATOS PARA LA ENTREGA:*
-- *Cliente:* ${formData.fullName}
+- *Comprador:* ${formData.fullName}
 - *Teléfono:* ${formData.phone}
 ${scheduleText}
-- *Forma de Pago:* ${paymentMethodName}${cashNote}${transferNote}
+- *Forma de Pago:* ${paymentMethodName}${cashNote}${transferNote}${giftBlock}
 ${formData.comments ? `\n• *Comentarios / Indicaciones:* ${formData.comments}` : ''}
 
 Por favor confírmenme el pedido para que el vendedor comience la preparación y coordine su cadete. ¡Muchas gracias! ✦`;
@@ -303,6 +330,7 @@ Por favor confírmenme el pedido para que el vendedor comience la preparación y
         deliveryTime: order.formData.deliveryTime,
         comments: order.formData.comments,
         cashAmount: order.formData.cashAmount,
+        ...(order.formData.giftDetails && order.formData.giftDetails.isGift ? { giftDetails: order.formData.giftDetails } : {}),
         total: order.total,
         items: order.items
       })

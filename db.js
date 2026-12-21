@@ -47,6 +47,7 @@ let businessesCache = readJsonFile('businesses.json', []);
 let productsCache = readJsonFile('products.json', []);
 let ordersCache = readJsonFile('orders.json', []);
 let disputesCache = readJsonFile('disputes.json', []);
+let reviewsCache = readJsonFile('reviews.json', []);
 
 if (process.env.NODE_ENV === 'production') {
   sellersCache = [];
@@ -54,6 +55,7 @@ if (process.env.NODE_ENV === 'production') {
   productsCache = [];
   ordersCache = [];
   disputesCache = [];
+  reviewsCache = [];
 }
 
 const DEFAULT_PROMO_SETTINGS = {
@@ -231,6 +233,15 @@ async function initSql() {
         setting_key VARCHAR(100) PRIMARY KEY,
         data_json TEXT NOT NULL
       )`,
+      `
+      CREATE TABLE IF NOT EXISTS reviews (
+        id VARCHAR(100) PRIMARY KEY,
+        order_id VARCHAR(100) NOT NULL UNIQUE,
+        business_id VARCHAR(100) NOT NULL,
+        rating INTEGER NOT NULL,
+        created_at VARCHAR(50),
+        data_json TEXT
+      )`,
       'ALTER TABLE orders ADD COLUMN IF NOT EXISTS data_json TEXT',
       'CREATE INDEX IF NOT EXISTS idx_sellers_email ON sellers (email)',
       'CREATE INDEX IF NOT EXISTS idx_sellers_google ON sellers (google_id)',
@@ -242,9 +253,10 @@ async function initSql() {
       'CREATE INDEX IF NOT EXISTS idx_orders_business ON orders (business_id)',
       'CREATE INDEX IF NOT EXISTS idx_orders_status ON orders (status)',
       'CREATE INDEX IF NOT EXISTS idx_disputes_business ON disputes (business_id)',
-      ...['sellers', 'businesses', 'products', 'orders', 'disputes', 'app_settings']
+      'CREATE INDEX IF NOT EXISTS idx_reviews_business ON reviews (business_id)',
+      ...['sellers', 'businesses', 'products', 'orders', 'disputes', 'app_settings', 'reviews']
         .map(table => `ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`),
-      'REVOKE ALL ON TABLE sellers, businesses, products, orders, disputes, app_settings FROM anon, authenticated'
+      'REVOKE ALL ON TABLE sellers, businesses, products, orders, disputes, app_settings, reviews FROM anon, authenticated'
     ];
     for (const statement of schemaStatements) {
       await sqlPool.query(statement);
@@ -366,6 +378,29 @@ async function initSql() {
            VALUES (?, ?, ?, ?, ?)
            ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, data_json = EXCLUDED.data_json`,
           [dispute.id, dispute.orderId, dispute.businessId || null, dispute.status || '', JSON.stringify(dispute)]
+        );
+      }
+    }
+
+    const [dbReviews] = await sqlPool.query('SELECT data_json FROM reviews');
+    if (dbReviews.length > 0) {
+      reviewsCache = dbReviews.flatMap(row => {
+        try {
+          const review = JSON.parse(row.data_json);
+          return review && typeof review === 'object' && !Array.isArray(review) ? [review] : [];
+        } catch (error) {
+          console.warn('No se pudo leer una reseña desde PostgreSQL:', error.message);
+          return [];
+        }
+      });
+      writeJsonFile('reviews.json', reviewsCache);
+    } else if (reviewsCache.length > 0) {
+      for (const review of reviewsCache) {
+        await sqlPool.query(
+          `INSERT INTO reviews (id, order_id, business_id, rating, created_at, data_json)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (order_id) DO UPDATE SET rating = EXCLUDED.rating, data_json = EXCLUDED.data_json`,
+          [review.id, review.orderId, review.businessId, review.rating, review.createdAt || null, JSON.stringify(review)]
         );
       }
     }
@@ -861,10 +896,95 @@ const db = {
   },
   enrichBusinessWithPromo(business) {
     if (!business) return null;
+    const todayOrdersCount = this.getTodayOrdersCountForBusiness(business.id);
+    const dailyLimit = Number.isFinite(Number(business.dailyOrderLimit)) && Number(business.dailyOrderLimit) > 0
+      ? Math.floor(Number(business.dailyOrderLimit))
+      : 0;
+    const dailySlotsRemaining = dailyLimit > 0 ? Math.max(0, dailyLimit - todayOrdersCount) : null;
     return {
       ...business,
-      ...this.computeBusinessPromoState(business)
+      ...this.computeBusinessPromoState(business),
+      todayOrdersCount,
+      dailySlotsRemaining
     };
+  },
+  getTodayOrdersCountForBusiness(businessId) {
+    if (!businessId) return 0;
+    const todayKey = getArgentinaDateKey();
+    return ordersCache.filter(o => {
+      if (!o || o.businessId !== businessId) return false;
+      if (o.status === 'reembolsado') return false;
+      if (!o.createdAt) return false;
+      try {
+        const orderKey = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'America/Argentina/Buenos_Aires',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(new Date(o.createdAt));
+        return orderKey === todayKey;
+      } catch {
+        return String(o.createdAt).slice(0, 10) === todayKey;
+      }
+    }).length;
+  },
+
+  // RESEÑAS VERIFICADAS POST-ENTREGA
+  getReviews() {
+    return reviewsCache;
+  },
+  getReviewsByBusiness(businessId) {
+    return reviewsCache.filter(r => r && r.businessId === businessId);
+  },
+  getReviewByOrderId(orderId) {
+    return reviewsCache.find(r => r && r.orderId === orderId) || null;
+  },
+  addReview(reviewData) {
+    const existing = this.getReviewByOrderId(reviewData.orderId);
+    if (existing) return existing;
+
+    const rating = Math.max(1, Math.min(5, Math.round(Number(reviewData.rating) || 5)));
+    const newReview = {
+      id: 'REV-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900),
+      orderId: reviewData.orderId,
+      businessId: reviewData.businessId,
+      customerName: reviewData.customerName || 'Cliente verificado',
+      rating,
+      tags: Array.isArray(reviewData.tags) ? reviewData.tags : [],
+      comment: reviewData.comment || '',
+      createdAt: new Date().toISOString()
+    };
+    reviewsCache.unshift(newReview);
+    writeJsonFile('reviews.json', reviewsCache);
+
+    if (sqlPool) {
+      trackSqlWrite(
+        sqlPool.query(
+          `INSERT INTO reviews (id, order_id, business_id, rating, created_at, data_json)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (order_id) DO UPDATE SET rating = EXCLUDED.rating, data_json = EXCLUDED.data_json`,
+          [newReview.id, newReview.orderId, newReview.businessId, newReview.rating, newReview.createdAt, JSON.stringify(newReview)]
+        ),
+        'reseña'
+      );
+    }
+
+    // Recalcular calificación promedio del negocio
+    const business = this.getBusinessById(newReview.businessId);
+    if (business) {
+      const bizReviews = this.getReviewsByBusiness(newReview.businessId);
+      const count = bizReviews.length;
+      const avg = count > 0
+        ? Math.round((bizReviews.reduce((sum, r) => sum + Number(r.rating || 5), 0) / count) * 10) / 10
+        : rating;
+      this.saveBusiness({
+        ...business,
+        rating: avg,
+        reviews: count
+      });
+    }
+
+    return newReview;
   },
   isBusinessPromoActive(businessOrId) {
     const biz = typeof businessOrId === 'string' ? this.getBusinessById(businessOrId) : businessOrId;

@@ -81,6 +81,7 @@ class ProductManager {
         window.app.renderBusinessesSlider?.();
         window.app.renderStoresCards?.();
         window.app.renderBusinessSpotlight?.();
+        window.app.applyUrlQueryParams?.();
         window.app.renderProducts?.();
         window.app.updateCartUI?.();
       }
@@ -151,8 +152,17 @@ class ProductManager {
     if (filter === 'open') {
       return list.filter(b => b.isOpen !== false);
     }
+    if (filter === 'promo') {
+      return list.filter(b => this.isBusinessPromoActive(b));
+    }
+    if (filter === 'inRange') {
+      return list.filter(b => b.inDeliveryRange);
+    }
     if (filter === 'freeShipping') {
-      return list.filter(b => b.freeShippingFrom && b.freeShippingFrom <= 45000);
+      return list.filter(b =>
+        Number(b.deliveryFee) === 0 ||
+        (Number.isFinite(Number(b.freeShippingFrom)) && Number(b.freeShippingFrom) <= 45000)
+      );
     }
     if (filter === 'topRated') {
       return list.filter(b => b.rating >= 4.9);

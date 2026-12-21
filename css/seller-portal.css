@@ -1748,3 +1748,722 @@
     justify-content: center;
   }
 }
+
+/* ============================================================================
+   5. FLUJO MEJORADO DEL VENDEDOR (WIZARD 3 PASOS, STATUS, STOCK, CHECKLIST, PEDIDOS)
+   ============================================================================ */
+
+/* Value Proposition Steps en Seller Auth */
+.seller-auth-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(244, 239, 230, 0.035);
+  border: 1px solid rgba(244, 239, 230, 0.09);
+}
+
+.seller-auth-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.seller-auth-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(200, 169, 106, 0.16);
+  border: 1px solid rgba(200, 169, 106, 0.42);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.seller-auth-step strong {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--cream);
+  line-height: 1.3;
+}
+
+.seller-auth-step span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--cream-muted);
+  line-height: 1.35;
+}
+
+/* Onboarding Progressive 3-Step Wizard */
+.onboarding-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  background: rgba(244, 239, 230, 0.03);
+  border: 1px solid var(--green-border);
+  border-radius: 12px;
+}
+
+.onboarding-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.onboarding-step-pill .step-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(244, 239, 230, 0.08);
+  color: var(--cream-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.onboarding-step-pill.active {
+  color: var(--cream);
+  background: rgba(200, 169, 106, 0.14);
+  border-color: rgba(200, 169, 106, 0.35);
+}
+
+.onboarding-step-pill.active .step-dot {
+  background: var(--primary);
+  color: var(--green-deep);
+}
+
+.onboarding-step-pill.completed {
+  color: var(--success);
+}
+
+.onboarding-step-pill.completed .step-dot {
+  background: rgba(104, 185, 142, 0.22);
+  color: var(--success);
+}
+
+.onboarding-step-line {
+  flex: 1;
+  height: 1px;
+  background: rgba(244, 239, 230, 0.12);
+  min-width: 10px;
+}
+
+.onboarding-step-pane {
+  display: none;
+}
+
+.onboarding-step-pane.active {
+  display: block;
+}
+
+.onboarding-step-footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+
+.onboarding-step-footer .btn-onboarding-cancel {
+  flex: 1;
+  min-width: 140px;
+  justify-content: center;
+}
+
+.onboarding-step-footer .onboarding-submit-btn {
+  flex: 1.6;
+  min-width: 200px;
+  justify-content: center;
+}
+
+.onboard-cover-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.onboard-cover-opt {
+  position: relative;
+  border: 2px solid rgba(244, 239, 230, 0.12);
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 0;
+  background: var(--green-card);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.onboard-cover-opt img {
+  width: 100%;
+  height: 64px;
+  object-fit: cover;
+  display: block;
+}
+
+.onboard-cover-opt span {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--cream-muted);
+  padding: 5px 4px;
+}
+
+.onboard-cover-opt.active {
+  border-color: var(--primary);
+}
+
+.onboard-cover-opt.active span {
+  color: var(--primary);
+}
+
+/* Toggle Abierto / Pausado en Header de Vendedor */
+.seller-status-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(104, 185, 142, 0.45);
+  background: rgba(104, 185, 142, 0.14);
+  color: #9EE0BC;
+  transition: all 0.2s ease;
+}
+
+.seller-status-toggle .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ADE80;
+}
+
+.seller-status-toggle.is-closed {
+  border-color: rgba(217, 155, 82, 0.48);
+  background: rgba(217, 155, 82, 0.14);
+  color: #F2C78E;
+}
+
+.seller-status-toggle.is-closed .status-dot {
+  background: #D99B52;
+}
+
+/* Botones de Compartir Link de Tienda */
+.seller-share-inline-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.seller-mini-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(200, 169, 106, 0.28);
+  background: rgba(200, 169, 106, 0.10);
+  color: var(--primary);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.seller-mini-link-btn:hover {
+  background: rgba(200, 169, 106, 0.2);
+}
+
+.seller-mini-link-btn.whatsapp {
+  border-color: rgba(104, 185, 142, 0.32);
+  background: rgba(104, 185, 142, 0.10);
+  color: var(--success);
+}
+
+.seller-mini-link-btn.whatsapp:hover {
+  background: rgba(104, 185, 142, 0.2);
+}
+
+/* Checklist "Poné tu tienda lista para vender" */
+.seller-readiness-card {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--green-card);
+  border: 1px solid rgba(200, 169, 106, 0.28);
+}
+
+.readiness-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.readiness-bar {
+  width: 240px;
+  max-width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(244, 239, 230, 0.10);
+  margin-top: 7px;
+  overflow: hidden;
+}
+
+.readiness-bar-fill {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.readiness-dismiss-btn {
+  background: transparent;
+  border: 1px solid rgba(244, 239, 230, 0.12);
+  color: var(--text-muted);
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.readiness-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.readiness-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(244, 239, 230, 0.03);
+  border: 1px solid rgba(244, 239, 230, 0.08);
+  font-size: 0.78rem;
+  color: var(--cream);
+}
+
+.readiness-step.is-done {
+  opacity: 0.72;
+}
+
+.readiness-check {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(200, 169, 106, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--green-deep);
+}
+
+.readiness-step.is-done .readiness-check {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.readiness-label {
+  flex: 1;
+  line-height: 1.3;
+}
+
+.readiness-action-btn {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(200, 169, 106, 0.16);
+  border: 1px solid rgba(200, 169, 106, 0.38);
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Barra de Búsqueda y Filtros de Carta del Vendedor */
+.seller-catalog-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.seller-search-box {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--green-card);
+  border: 1px solid var(--green-border);
+  color: var(--cream-muted);
+}
+
+.seller-search-box input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--cream);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.seller-filter-pills,
+.seller-orders-filter-bar {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.seller-orders-filter-bar {
+  margin-bottom: 14px;
+}
+
+/* Tarjeta de Producto del Vendedor con Estado de Stock */
+.seller-prod-card.is-paused {
+  opacity: 0.72;
+  border-color: rgba(217, 155, 82, 0.35);
+}
+
+.seller-prod-card.is-paused .seller-prod-img-box img {
+  filter: grayscale(0.55);
+}
+
+.seller-prod-stock-pill {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.seller-prod-stock-pill.available {
+  background: rgba(14, 27, 22, 0.88);
+  border: 1px solid rgba(104, 185, 142, 0.5);
+  color: #9EE0BC;
+}
+
+.seller-prod-stock-pill.paused {
+  background: rgba(24, 16, 10, 0.92);
+  border: 1px solid rgba(217, 155, 82, 0.55);
+  color: #F2C78E;
+}
+
+.seller-prod-options-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--primary);
+  background: rgba(200, 169, 106, 0.10);
+  border: 1px solid rgba(200, 169, 106, 0.25);
+  padding: 3px 8px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+}
+
+.seller-prod-actions-enhanced {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-card-stock,
+.btn-card-dup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: rgba(244, 239, 230, 0.05);
+  color: var(--cream);
+}
+
+.btn-card-stock.is-paused {
+  background: rgba(104, 185, 142, 0.14);
+  border-color: rgba(104, 185, 142, 0.38);
+  color: #9EE0BC;
+}
+
+.btn-card-stock.is-available {
+  background: rgba(217, 155, 82, 0.12);
+  border-color: rgba(217, 155, 82, 0.35);
+  color: #F2C78E;
+}
+
+/* Pedidos del Vendedor: Urgente, Regalo Sorpresa y Botón 1-clic Siguiente Paso */
+.seller-order-card.is-urgent-pending {
+  border-color: rgba(200, 169, 106, 0.55);
+}
+
+.seller-order-gift-banner {
+  background: rgba(200, 169, 106, 0.10);
+  border: 1px solid rgba(200, 169, 106, 0.34);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-size: 0.81rem;
+  color: var(--cream);
+  line-height: 1.5;
+}
+
+.seller-order-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.btn-order-next-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: none;
+  background: var(--primary);
+  color: var(--green-deep);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.18s ease;
+}
+
+.btn-order-next-step:hover {
+  opacity: 0.92;
+}
+
+/* Perfil y Portada del Local */
+.seller-settings-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--primary);
+  margin: 0 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(244, 239, 230, 0.08);
+}
+
+.seller-cover-preview-wrap {
+  width: 100%;
+  height: 145px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(244, 239, 230, 0.12);
+}
+
+.seller-cover-preview-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Chips Dietarios en Modal Producto */
+.seller-dietary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.dietary-chip-btn {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: rgba(244, 239, 230, 0.04);
+  color: var(--cream-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dietary-chip-btn.active {
+  background: rgba(200, 169, 106, 0.18);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Panel Mi Beneficio 0% y Simulador de Ganancia */
+.seller-benefit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.seller-benefit-card {
+  background: var(--green-card);
+  border: 1px solid var(--green-border);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.seller-benefit-card.highlight {
+  border-color: rgba(200, 169, 106, 0.36);
+}
+
+.seller-margin-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.margin-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.82rem;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(244, 239, 230, 0.03);
+  color: var(--cream);
+}
+
+.margin-row.is-good {
+  background: rgba(104, 185, 142, 0.12);
+  border: 1px solid rgba(104, 185, 142, 0.32);
+  color: #9EE0BC;
+}
+
+.margin-row.is-muted {
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .onboarding-stepper {
+    flex-wrap: wrap;
+  }
+
+  .onboarding-step-line {
+    display: none;
+  }
+
+  .onboard-cover-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Fase 2 Vendedor: Editor de Adicionales Pagos y Botón de Alertas */
+.seller-action-pill.is-notify-active {
+  background: rgba(104, 185, 142, 0.16);
+  border-color: rgba(104, 185, 142, 0.45);
+  color: #9EE0BC;
+}
+
+.seller-prod-options-chip.is-extras {
+  background: rgba(104, 185, 142, 0.10);
+  border-color: rgba(104, 185, 142, 0.28);
+  color: #9EE0BC;
+}
+
+.btn-add-extra-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(200, 169, 106, 0.38);
+  background: rgba(200, 169, 106, 0.12);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.extra-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.extra-preset-pill {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px dashed rgba(244, 239, 230, 0.18);
+  background: rgba(244, 239, 230, 0.03);
+  color: var(--cream-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.extra-preset-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(200, 169, 106, 0.10);
+}
+
+.prod-extras-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.prod-extra-editor-row {
+  display: grid;
+  grid-template-columns: 1fr 115px 34px;
+  gap: 7px;
+  align-items: center;
+}
+
+.prod-extra-remove-btn {
+  width: 34px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid rgba(223, 107, 99, 0.35);
+  background: rgba(223, 107, 99, 0.10);
+  color: var(--danger);
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1;
+}

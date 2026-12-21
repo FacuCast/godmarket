@@ -119,10 +119,27 @@ class CartManager {
         item.product.image !== fresh.image ||
         item.product.businessName !== fresh.businessName ||
         item.product.isPromoActive !== fresh.isPromoActive ||
-        item.product.serviceFeeRate !== fresh.serviceFeeRate
+        item.product.serviceFeeRate !== fresh.serviceFeeRate ||
+        JSON.stringify(item.product.extras || []) !== JSON.stringify(fresh.extras || [])
       ) {
         item.product = { ...item.product, ...fresh };
         changed = true;
+      }
+      if (item.customization && Array.isArray(item.customization.extras) && item.customization.extras.length > 0) {
+        const freshExtrasMap = new Map(
+          (Array.isArray(fresh.extras) ? fresh.extras : []).map(ex => [String(ex.name || '').toLowerCase(), ex])
+        );
+        const syncedExtras = [];
+        for (const ex of item.customization.extras) {
+          const match = freshExtrasMap.get(String((ex && ex.name) || '').toLowerCase());
+          if (match) {
+            syncedExtras.push({ name: match.name, price: Number(match.price) || 0 });
+          }
+        }
+        if (JSON.stringify(syncedExtras) !== JSON.stringify(item.customization.extras)) {
+          item.customization = { ...item.customization, extras: syncedExtras };
+          changed = true;
+        }
       }
       nextItems.push(item);
     }
@@ -141,8 +158,67 @@ class CartManager {
     return this.items.reduce((total, item) => total + item.quantity, 0);
   }
 
+  getQuantityForProduct(productId) {
+    return this.items.reduce((sum, item) => (
+      item && item.product && item.product.id === productId ? sum + item.quantity : sum
+    ), 0);
+  }
+
+  decrementProduct(productId) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      if (this.items[i] && this.items[i].product && this.items[i].product.id === productId) {
+        this.updateQuantity(i, this.items[i].quantity - 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  getItemExtrasTotal(item) {
+    const extras = item && item.customization && Array.isArray(item.customization.extras)
+      ? item.customization.extras
+      : [];
+    return extras.reduce((sum, ex) => sum + Math.max(0, Number(ex && ex.price) || 0), 0);
+  }
+
+  getItemUnitPrice(item) {
+    if (!item || !item.product) return 0;
+    return (Number(item.product.price) || 0) + this.getItemExtrasTotal(item);
+  }
+
+  getVendorShippingProgress() {
+    if (this.deliveryType === 'pickup' || this.items.length === 0) return [];
+    const byBiz = new Map();
+    this.items.forEach(item => {
+      if (!item || !item.product) return;
+      const businessId = item.product.businessId || '__unknown__';
+      const business = window.productManager && window.productManager.getBusinessById(businessId);
+      const current = byBiz.get(businessId) || {
+        businessId,
+        businessName: (business && business.name) || item.product.businessName || 'Local',
+        subtotal: 0,
+        deliveryFee: business && Number.isFinite(Number(business.deliveryFee))
+          ? Math.max(0, Number(business.deliveryFee))
+          : this.deliveryFee,
+        freeShippingFrom: business && Number.isFinite(Number(business.freeShippingFrom))
+          ? Math.max(0, Number(business.freeShippingFrom))
+          : 45000
+      };
+      current.subtotal += this.getItemUnitPrice(item) * (Number(item.quantity) || 0);
+      byBiz.set(businessId, current);
+    });
+    return Array.from(byBiz.values()).map(v => {
+      const remaining = Math.max(0, v.freeShippingFrom - v.subtotal);
+      const unlocked = v.deliveryFee === 0 || v.freeShippingFrom === 0 || remaining === 0;
+      const progressPct = v.freeShippingFrom > 0
+        ? Math.min(100, Math.round((v.subtotal / v.freeShippingFrom) * 100))
+        : 100;
+      return { ...v, remaining, unlocked, progressPct };
+    });
+  }
+
   getSubtotal() {
-    return this.items.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
+    return this.items.reduce((sum, item) => sum + (this.getItemUnitPrice(item) * item.quantity), 0);
   }
 
   isItemPromoActive(item) {
@@ -185,7 +261,7 @@ class CartManager {
     this.items.forEach(item => {
       const businessId = item.product.businessId || '__unknown__';
       const current = businessTotals.get(businessId) || { subtotal: 0, rate: this.getServiceFeeRateForItem(item) };
-      current.subtotal += (Number(item.product.price) || 0) * (Number(item.quantity) || 0);
+      current.subtotal += this.getItemUnitPrice(item) * (Number(item.quantity) || 0);
       businessTotals.set(businessId, current);
     });
     return Array.from(businessTotals.values())
@@ -204,7 +280,7 @@ class CartManager {
         ? state.standardServiceFeeRate
         : this.standardServiceFeeRate;
       const current = businessTotals.get(businessId) || { subtotal: 0, rate };
-      current.subtotal += (Number(item.product.price) || 0) * (Number(item.quantity) || 0);
+      current.subtotal += this.getItemUnitPrice(item) * (Number(item.quantity) || 0);
       businessTotals.set(businessId, current);
     });
     return Array.from(businessTotals.values())
@@ -227,7 +303,7 @@ class CartManager {
       }
       const v = map.get(bId);
       v.count += item.quantity;
-      v.subtotal += (item.product.price * item.quantity);
+      v.subtotal += (this.getItemUnitPrice(item) * item.quantity);
     });
     return Array.from(map.values());
   }
@@ -243,7 +319,7 @@ class CartManager {
       const businessId = item.product.businessId || '__unknown__';
       businessTotals.set(
         businessId,
-        (businessTotals.get(businessId) || 0) + (Number(item.product.price) || 0) * (Number(item.quantity) || 0)
+        (businessTotals.get(businessId) || 0) + this.getItemUnitPrice(item) * (Number(item.quantity) || 0)
       );
     });
     let deliveryTotal = 0;
@@ -266,7 +342,7 @@ class CartManager {
       const businessId = item.product.businessId || '__unknown__';
       businessTotals.set(
         businessId,
-        (businessTotals.get(businessId) || 0) + (Number(item.product.price) || 0) * (Number(item.quantity) || 0)
+        (businessTotals.get(businessId) || 0) + this.getItemUnitPrice(item) * (Number(item.quantity) || 0)
       );
     });
     let remaining = 0;

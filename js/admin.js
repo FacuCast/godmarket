@@ -7,6 +7,7 @@ class AdminManager {
   constructor() {
     this.selectedImageFile = null;
     this.selectedPresetImage = "assets/images/hero_breakfast.webp";
+    this.editingProductId = null;
     this.initListeners();
   }
 
@@ -86,11 +87,143 @@ class AdminManager {
     }
   }
 
+  resetFormForCreate() {
+    this.editingProductId = null;
+    const form = document.getElementById('add-product-form');
+    if (form) form.reset();
+    const editingInput = document.getElementById('prod-editing-id');
+    if (editingInput) editingInput.value = '';
+    const titleEl = document.getElementById('admin-product-modal-title');
+    if (titleEl) titleEl.textContent = 'Publicar desayuno / producto';
+    const subEl = document.getElementById('admin-product-modal-sub');
+    if (subEl) subEl.textContent = 'Publicá tu propuesta en el catálogo del marketplace y empezá a recibir pedidos.';
+    const submitBtn = document.getElementById('btn-save-product');
+    if (submitBtn) submitBtn.innerHTML = '<span>Publicar en GOD MARKET</span>';
+
+    const allowGift = document.getElementById('prod-allow-gift-card');
+    if (allowGift) allowGift.checked = true;
+    const optInput = document.getElementById('prod-options');
+    if (optInput) optInput.value = '';
+    const extrasList = document.getElementById('prod-extras-list');
+    if (extrasList) extrasList.innerHTML = '';
+    document.querySelectorAll('#prod-dietary-chips .dietary-chip-btn').forEach(btn => btn.classList.remove('active'));
+
+    this.selectedImageFile = null;
+    this.selectedPresetImage = 'assets/images/hero_breakfast.webp';
+    document.querySelectorAll('.preset-img-chip').forEach((c, idx) => c.classList.toggle('active', idx === 0));
+    const previewImg = document.getElementById('upload-preview-img');
+    if (previewImg) {
+      previewImg.src = this.selectedPresetImage;
+      previewImg.style.display = 'block';
+    }
+    document.querySelector('#cloudinary-upload-box .upload-prompt')?.classList.add('hidden');
+  }
+
+  loadProductForEdit(product, { duplicate = false } = {}) {
+    if (!product) return;
+    this.resetFormForCreate();
+    this.populateBusinessSelect();
+
+    this.editingProductId = duplicate ? null : product.id;
+    const editingInput = document.getElementById('prod-editing-id');
+    if (editingInput) editingInput.value = this.editingProductId || '';
+
+    const titleEl = document.getElementById('admin-product-modal-title');
+    if (titleEl) titleEl.textContent = duplicate ? 'Duplicar producto' : 'Editar producto';
+    const subEl = document.getElementById('admin-product-modal-sub');
+    if (subEl) {
+      subEl.textContent = duplicate
+        ? 'Creá una nueva versión a partir de este desayuno ajustando nombre, precio o contenido.'
+        : 'Actualizá fotos, descripción, precio u opciones de tu propuesta en tiempo real.';
+    }
+    const submitBtn = document.getElementById('btn-save-product');
+    if (submitBtn) {
+      submitBtn.innerHTML = duplicate
+        ? '<span>Publicar copia en GOD MARKET</span>'
+        : '<span>Guardar cambios del producto</span>';
+    }
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val ?? '';
+    };
+    setVal('prod-business', product.businessId || '');
+    setVal('prod-name', duplicate ? `${product.name} (Copia)` : product.name);
+    setVal('prod-category', product.category || 'desayunos');
+    setVal('prod-price', product.price || '');
+    setVal('prod-tag', product.tag || '');
+    setVal('prod-portion', product.portion || '');
+    setVal('prod-desc', product.description || '');
+    setVal('prod-options', Array.isArray(product.options) ? product.options.join(', ') : '');
+    const extrasList = document.getElementById('prod-extras-list');
+    if (extrasList) {
+      extrasList.innerHTML = '';
+      if (Array.isArray(product.extras)) {
+        product.extras.forEach(ex => this.addExtraRow(ex.name || '', ex.price || 0));
+      }
+    }
+
+    const allowGift = document.getElementById('prod-allow-gift-card');
+    if (allowGift) allowGift.checked = product.allowGiftCard !== false;
+
+    const tags = Array.isArray(product.dietaryTags) ? product.dietaryTags : [];
+    document.querySelectorAll('#prod-dietary-chips .dietary-chip-btn').forEach(btn => {
+      btn.classList.toggle('active', tags.includes(btn.dataset.dietary));
+    });
+
+    this.selectedImageFile = null;
+    this.selectedPresetImage = product.image || 'assets/images/hero_breakfast.webp';
+    document.querySelectorAll('.preset-img-chip').forEach(c => {
+      c.classList.toggle('active', c.dataset.img === this.selectedPresetImage);
+    });
+    const previewImg = document.getElementById('upload-preview-img');
+    if (previewImg) {
+      previewImg.src = window.app ? window.app.safeImageUrl(this.selectedPresetImage) : this.selectedPresetImage;
+      previewImg.style.display = 'block';
+    }
+    document.querySelector('#cloudinary-upload-box .upload-prompt')?.classList.add('hidden');
+  }
+
+  addExtraRow(name = '', price = '') {
+    const list = document.getElementById('prod-extras-list');
+    if (!list) return;
+    if (list.children.length >= 10) {
+      window.app?.showToast('Podés cargar hasta 10 adicionales pagos por producto.', 'warn');
+      return;
+    }
+    const esc = window.app && typeof window.app.escapeHTML === 'function'
+      ? (v) => window.app.escapeHTML(String(v ?? ''))
+      : (v) => String(v ?? '');
+    const row = document.createElement('div');
+    row.className = 'prod-extra-editor-row';
+    row.innerHTML = `
+      <input type="text" class="form-control prod-extra-name" maxlength="60" placeholder="Ej: Taza personalizada" value="${esc(name)}">
+      <input type="number" class="form-control prod-extra-price" min="0" max="500000" step="100" placeholder="Precio $" value="${price !== '' && price !== null && price !== undefined ? esc(price) : ''}">
+      <button type="button" class="prod-extra-remove-btn" onclick="this.parentElement.remove()" aria-label="Quitar adicional" title="Quitar adicional">×</button>
+    `;
+    list.appendChild(row);
+  }
+
+  collectExtrasFromForm() {
+    const list = document.getElementById('prod-extras-list');
+    if (!list) return [];
+    const extras = [];
+    list.querySelectorAll('.prod-extra-editor-row').forEach(row => {
+      const name = row.querySelector('.prod-extra-name')?.value.trim() || '';
+      const priceVal = Number(row.querySelector('.prod-extra-price')?.value);
+      if (name && Number.isFinite(priceVal) && priceVal >= 0) {
+        extras.push({ name, price: Math.round(priceVal) });
+      }
+    });
+    return extras.slice(0, 10);
+  }
+
   populateBusinessSelect() {
     const select = document.getElementById('prod-business');
     if (!select) return;
     const newBusinessFields = document.getElementById('new-business-fields');
     if (newBusinessFields) newBusinessFields.style.display = 'none';
+    const businessGroup = document.getElementById('prod-business-group');
 
     const currentSellerBiz = window.sellerPortal && window.sellerPortal.currentBusiness;
     if (currentSellerBiz && currentSellerBiz.id) {
@@ -99,9 +232,11 @@ class AdminManager {
         : (v) => String(v || '');
       select.innerHTML = `<option value="${esc(currentSellerBiz.id)}">${esc(currentSellerBiz.name)} (${esc(currentSellerBiz.neighborhood || 'Garín')})</option>`;
       select.value = currentSellerBiz.id;
+      if (businessGroup) businessGroup.style.display = 'none';
       return;
     }
 
+    if (businessGroup) businessGroup.style.display = 'block';
     const businesses = window.productManager.getAllBusinesses();
     const esc = window.app && typeof window.app.escapeHTML === 'function'
       ? (v) => window.app.escapeHTML(String(v || ''))
@@ -188,7 +323,8 @@ class AdminManager {
 
     const submitBtn = document.getElementById('btn-save-product');
     const originalBtnText = submitBtn.innerHTML;
-    submitBtn.innerHTML = '<span>Publicando en el marketplace...</span>';
+    const isEditing = Boolean(this.editingProductId);
+    submitBtn.innerHTML = isEditing ? '<span>Guardando cambios...</span>' : '<span>Publicando en el marketplace...</span>';
     submitBtn.disabled = true;
 
     try {
@@ -201,6 +337,17 @@ class AdminManager {
       const category = document.getElementById('prod-category').value;
       const tag = document.getElementById('prod-tag').value.trim() || 'Nuevo';
       const portion = document.getElementById('prod-portion').value.trim() || 'Para 1 o 2 personas';
+      const optionsRaw = document.getElementById('prod-options')?.value || '';
+      const options = optionsRaw
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .slice(0, 10);
+      const extras = this.collectExtrasFromForm();
+      const dietaryTags = Array.from(document.querySelectorAll('#prod-dietary-chips .dietary-chip-btn.active'))
+        .map(btn => btn.dataset.dietary)
+        .filter(Boolean);
+      const allowGiftCard = document.getElementById('prod-allow-gift-card')?.checked !== false;
 
       const categoryNames = {
         desayunos: 'Desayunos Sorpresa',
@@ -209,7 +356,7 @@ class AdminManager {
         boxes: 'Boxes de Regalo'
       };
 
-      const newProduct = {
+      const productPayload = {
         name,
         businessId: targetBusinessId,
         businessName: targetBusinessName,
@@ -221,60 +368,72 @@ class AdminManager {
         tag,
         portion,
         description,
-        image: imageUrl
+        image: imageUrl,
+        options,
+        extras,
+        dietaryTags,
+        allowGiftCard
       };
 
       const authHeaders = (window.sellerPortal && typeof window.sellerPortal.getAuthHeaders === 'function')
         ? window.sellerPortal.getAuthHeaders()
         : { 'Content-Type': 'application/json' };
-      const response = await fetch('/api/seller/products', {
-        method: 'POST',
+      const endpoint = isEditing
+        ? `/api/seller/products/${encodeURIComponent(this.editingProductId)}`
+        : '/api/seller/products';
+      const response = await fetch(endpoint, {
+        method: isEditing ? 'PUT' : 'POST',
         headers: authHeaders,
-        body: JSON.stringify(newProduct)
+        body: JSON.stringify(productPayload)
       });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(result.error || 'No se pudo publicar el producto.');
+        throw new Error(result.error || 'No se pudo guardar el producto.');
       }
 
-      // Actualizar el catálogo local y el estado del contador de 30 días si acaba de activarse
-      if (result.business) {
-        window.productManager.addBusiness(result.business);
-        if (window.sellerPortal) {
-          window.sellerPortal.currentBusiness = result.business;
-          try {
-            localStorage.setItem('godmarket_business', JSON.stringify(result.business));
-          } catch (e) {}
-          if (typeof window.sellerPortal.renderPromoCountdownBanner === 'function') {
-            window.sellerPortal.renderPromoCountdownBanner();
+      if (isEditing) {
+        window.productManager.updateProduct?.(this.editingProductId, result.product);
+        window.productManager.syncWithBackend?.();
+        if (window.sellerPortal && typeof window.sellerPortal.renderSellerProducts === 'function') {
+          window.sellerPortal.renderSellerProducts();
+        }
+        window.gmSound?.('success');
+        window.app.showToast(`"${name}" actualizado correctamente`, 'success');
+      } else {
+        // Actualizar el catálogo local y el estado del contador de 30 días si acaba de activarse
+        if (result.business) {
+          window.productManager.addBusiness(result.business);
+          if (window.sellerPortal) {
+            window.sellerPortal.currentBusiness = result.business;
+            try {
+              localStorage.setItem('godmarket_business', JSON.stringify(result.business));
+            } catch (e) {}
+            if (typeof window.sellerPortal.renderPromoCountdownBanner === 'function') {
+              window.sellerPortal.renderPromoCountdownBanner(true);
+            }
           }
         }
-      }
-      window.productManager.addProduct(result.product);
-      if (window.sellerPortal && typeof window.sellerPortal.renderSellerProducts === 'function') {
-        window.sellerPortal.renderSellerProducts();
+        window.productManager.addProduct(result.product);
+        if (window.sellerPortal && typeof window.sellerPortal.renderSellerProducts === 'function') {
+          window.sellerPortal.renderSellerProducts();
+        }
+
+        if (result.promoActivatedNow) {
+          window.gmSound?.('orderSuccess');
+          window.app.showToast(`"${name}" publicado. Comenzaron tus 30 días con 0% cargo de servicio.`, 'success');
+        } else {
+          window.gmSound?.('success');
+          window.app.showToast(`"${name}" publicado en ${targetBusinessName}`, 'success');
+        }
       }
 
-      if (result.promoActivatedNow) {
-        window.gmSound?.('orderSuccess');
-        window.app.showToast(`"${name}" publicado. Comenzaron tus 30 días con 0% cargo de servicio.`, 'success');
-      } else {
-        window.gmSound?.('success');
-        window.app.showToast(`"${name}" publicado en ${targetBusinessName}`, 'success');
-      }
       window.app.renderBusinessesSlider();
       window.app.renderStoresCards?.();
       window.app.renderBusinessSpotlight?.();
       window.app.renderProducts();
       window.app.closeModal('admin-product-modal');
 
-      // Limpiar formulario
-      document.getElementById('add-product-form').reset();
-      this.selectedImageFile = null;
-      this.selectedPresetImage = "assets/images/hero_breakfast.webp";
-      const previewImg = document.getElementById('upload-preview-img');
-      if (previewImg) previewImg.style.display = 'none';
-      document.querySelector('.upload-prompt')?.classList.remove('hidden');
+      this.resetFormForCreate();
 
     } catch (error) {
       console.error("Error al guardar producto:", error);

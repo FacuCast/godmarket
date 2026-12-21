@@ -171,6 +171,24 @@ function sanitizeInput(str, maxLen = 300) {
     .trim();
 }
 
+function sanitizeProductExtras(extrasInput) {
+  if (!Array.isArray(extrasInput)) return [];
+  const seen = new Set();
+  const clean = [];
+  for (const item of extrasInput) {
+    if (!item || typeof item !== 'object') continue;
+    const name = sanitizeInput(String(item.name || ''), 60);
+    const price = Number(item.price);
+    if (!name || !Number.isFinite(price) || price < 0 || price > 500000) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push({ name, price: Math.round(price) });
+    if (clean.length >= 10) break;
+  }
+  return clean;
+}
+
 function sanitizeImageUrl(value, fallback) {
   if (typeof value !== 'string' || value.length > 1_400_000) return fallback;
   const trimmed = value.trim();
@@ -438,6 +456,11 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       schedule,
       deliveryTime,
       deliveryFee,
+      freeShippingFrom,
+      acceptsScheduledOrders,
+      minLeadTimeHours,
+      orderCutoffHour,
+      dailyOrderLimit,
       avatar,
       cover,
       description,
@@ -471,10 +494,26 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
     }
 
     const parsedDeliveryFee = Number(deliveryFee);
+    const parsedFreeShippingFrom = freeShippingFrom === undefined || freeShippingFrom === null || String(freeShippingFrom).trim() === ''
+      ? 45000
+      : Number(freeShippingFrom);
+    const parsedMinLeadTimeHours = minLeadTimeHours === undefined || minLeadTimeHours === null || String(minLeadTimeHours).trim() === ''
+      ? 0
+      : Number(minLeadTimeHours);
+    const parsedOrderCutoffHour = orderCutoffHour === undefined || orderCutoffHour === null || String(orderCutoffHour).trim() === ''
+      ? null
+      : Number(orderCutoffHour);
+    const parsedDailyOrderLimit = dailyOrderLimit === undefined || dailyOrderLimit === null || String(dailyOrderLimit).trim() === ''
+      ? 0
+      : Number(dailyOrderLimit);
     const lat = req.body.lat === undefined ? -34.42157 : Number(req.body.lat);
     const lng = req.body.lng === undefined ? -58.73665 : Number(req.body.lng);
     const deliveryRadiusKm = req.body.deliveryRadiusKm === undefined ? 5 : Number(req.body.deliveryRadiusKm);
     if (!Number.isFinite(parsedDeliveryFee) || parsedDeliveryFee < 0 ||
+        !Number.isFinite(parsedFreeShippingFrom) || parsedFreeShippingFrom < 0 || parsedFreeShippingFrom > 10_000_000 ||
+        !Number.isFinite(parsedMinLeadTimeHours) || parsedMinLeadTimeHours < 0 || parsedMinLeadTimeHours > 168 ||
+        (parsedOrderCutoffHour !== null && (!Number.isInteger(parsedOrderCutoffHour) || parsedOrderCutoffHour < 0 || parsedOrderCutoffHour > 23)) ||
+        !Number.isFinite(parsedDailyOrderLimit) || parsedDailyOrderLimit < 0 || parsedDailyOrderLimit > 500 ||
         !Number.isFinite(lat) || lat < -90 || lat > 90 ||
         !Number.isFinite(lng) || lng < -180 || lng > 180 ||
         !Number.isFinite(deliveryRadiusKm) || deliveryRadiusKm < 1 || deliveryRadiusKm > 15) {
@@ -519,7 +558,11 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       reviews: 0,
       deliveryTime: cleanDeliveryTime,
       deliveryFee: parsedDeliveryFee,
-      freeShippingFrom: 45000,
+      freeShippingFrom: parsedFreeShippingFrom,
+      acceptsScheduledOrders: acceptsScheduledOrders !== false,
+      minLeadTimeHours: parsedMinLeadTimeHours,
+      orderCutoffHour: parsedOrderCutoffHour,
+      dailyOrderLimit: Math.floor(parsedDailyOrderLimit),
       shippingType: 'Coordinado por el local',
       shippingNote: 'El local coordina la entrega.',
       distance: '1.0 km',
@@ -622,12 +665,19 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
 
     const allowedFields = new Set([
       'name', 'tagline', 'neighborhood', 'address', 'phone', 'schedule', 'deliveryTime',
-      'deliveryFee', 'avatar', 'cover', 'lat', 'lng', 'deliveryRadiusKm', 'description',
+      'deliveryFee', 'freeShippingFrom', 'isOpen', 'acceptsScheduledOrders', 'minLeadTimeHours',
+      'orderCutoffHour', 'dailyOrderLimit',
+      'avatar', 'cover', 'lat', 'lng', 'deliveryRadiusKm', 'description',
       'transferAlias', 'transferAccountHolder'
     ]);
     const cleanUpdates = {};
     for (const [key, value] of Object.entries(updates)) {
       if (allowedFields.has(key)) cleanUpdates[key] = value;
+    }
+    for (const field of ['isOpen', 'acceptsScheduledOrders']) {
+      if (cleanUpdates[field] !== undefined && typeof cleanUpdates[field] !== 'boolean') {
+        return res.status(400).json({ error: `El valor de ${field} no es válido.` });
+      }
     }
     for (const field of ['name', 'tagline', 'neighborhood', 'address', 'phone', 'schedule', 'deliveryTime', 'description', 'avatar', 'cover', 'transferAlias', 'transferAccountHolder']) {
       if (cleanUpdates[field] !== undefined && typeof cleanUpdates[field] !== 'string') {
@@ -660,7 +710,18 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
     if (cleanUpdates.cover !== undefined) {
       cleanUpdates.cover = sanitizeImageUrl(cleanUpdates.cover, existing.cover);
     }
-    for (const field of ['deliveryFee', 'lat', 'lng', 'deliveryRadiusKm']) {
+    if (cleanUpdates.orderCutoffHour !== undefined) {
+      if (cleanUpdates.orderCutoffHour === null || String(cleanUpdates.orderCutoffHour).trim() === '') {
+        cleanUpdates.orderCutoffHour = null;
+      } else {
+        const cutoff = Number(cleanUpdates.orderCutoffHour);
+        if (!Number.isInteger(cutoff) || cutoff < 0 || cutoff > 23) {
+          return res.status(400).json({ error: 'El horario de corte debe ser una hora válida entre 0 y 23.' });
+        }
+        cleanUpdates.orderCutoffHour = cutoff;
+      }
+    }
+    for (const field of ['deliveryFee', 'freeShippingFrom', 'minLeadTimeHours', 'dailyOrderLimit', 'lat', 'lng', 'deliveryRadiusKm']) {
       if (cleanUpdates[field] !== undefined) {
         const numericValue = Number(cleanUpdates[field]);
         if (!Number.isFinite(numericValue)) {
@@ -668,6 +729,12 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
         }
         cleanUpdates[field] = numericValue;
       }
+    }
+    if (cleanUpdates.dailyOrderLimit !== undefined) {
+      if (cleanUpdates.dailyOrderLimit < 0 || cleanUpdates.dailyOrderLimit > 500) {
+        return res.status(400).json({ error: 'El cupo diario debe estar entre 0 y 500.' });
+      }
+      cleanUpdates.dailyOrderLimit = Math.floor(cleanUpdates.dailyOrderLimit);
     }
     if (cleanUpdates.lat !== undefined && (cleanUpdates.lat < -90 || cleanUpdates.lat > 90)) {
       return res.status(400).json({ error: 'La latitud no es válida.' });
@@ -680,6 +747,12 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
     }
     if (cleanUpdates.deliveryFee !== undefined && cleanUpdates.deliveryFee < 0) {
       return res.status(400).json({ error: 'El costo de envío no puede ser negativo.' });
+    }
+    if (cleanUpdates.freeShippingFrom !== undefined && (cleanUpdates.freeShippingFrom < 0 || cleanUpdates.freeShippingFrom > 10_000_000)) {
+      return res.status(400).json({ error: 'El monto de envío bonificado no es válido.' });
+    }
+    if (cleanUpdates.minLeadTimeHours !== undefined && (cleanUpdates.minLeadTimeHours < 0 || cleanUpdates.minLeadTimeHours > 168)) {
+      return res.status(400).json({ error: 'La anticipación mínima no es válida.' });
     }
 
     const updated = db.saveBusiness({
@@ -724,7 +797,12 @@ app.post('/api/seller/products', verifySellerAuth, async (req, res) => {
       tag,
       portion,
       description,
-      image
+      image,
+      options,
+      extras,
+      dietaryTags,
+      allowGiftCard,
+      isAvailable
     } = req.body;
 
     const numericPrice = Number(price);
@@ -742,6 +820,14 @@ app.post('/api/seller/products', verifySellerAuth, async (req, res) => {
       return res.status(400).json({ error: 'El nombre del producto debe tener al menos 3 caracteres válidos.' });
     }
 
+    const cleanOptions = Array.isArray(options)
+      ? options.map(opt => sanitizeInput(String(opt || ''), 50)).filter(Boolean).slice(0, 10)
+      : [];
+    const cleanDietaryTags = Array.isArray(dietaryTags)
+      ? dietaryTags.map(t => sanitizeInput(String(t || ''), 30)).filter(Boolean).slice(0, 6)
+      : [];
+    const cleanExtras = sanitizeProductExtras(extras);
+
     const newProduct = db.addProduct({
       businessId,
       businessName: business.name,
@@ -754,7 +840,12 @@ app.post('/api/seller/products', verifySellerAuth, async (req, res) => {
       tag: sanitizeInput(tag || '✨ Nuevo en GOD MARKET', 50),
       portion: sanitizeInput(portion || 'Para 1 o 2 personas', 50),
       description: sanitizeInput(description || '', 500),
-      image: sanitizeImageUrl(image, 'assets/images/hero_breakfast.webp')
+      image: sanitizeImageUrl(image, 'assets/images/hero_breakfast.webp'),
+      options: cleanOptions,
+      extras: cleanExtras,
+      dietaryTags: cleanDietaryTags,
+      allowGiftCard: allowGiftCard !== false,
+      isAvailable: isAvailable !== false
     });
 
     // Activar el contador de 30 días (0% cargo de servicio) recién al publicar el primer producto con foto
@@ -790,8 +881,27 @@ app.put('/api/seller/products/:id', verifySellerAuth, async (req, res) => {
     }
 
     const updates = {};
-    for (const key of ['name', 'description', 'price', 'tag', 'portion', 'image', 'category', 'categoryName']) {
+    for (const key of ['name', 'description', 'price', 'tag', 'portion', 'image', 'category', 'categoryName', 'isAvailable', 'options', 'extras', 'dietaryTags', 'allowGiftCard']) {
       if (Object.hasOwn(req.body, key)) updates[key] = req.body[key];
+    }
+    if (updates.extras !== undefined) {
+      updates.extras = sanitizeProductExtras(updates.extras);
+    }
+    if (updates.isAvailable !== undefined && typeof updates.isAvailable !== 'boolean') {
+      return res.status(400).json({ error: 'El estado de disponibilidad no es válido.' });
+    }
+    if (updates.allowGiftCard !== undefined && typeof updates.allowGiftCard !== 'boolean') {
+      return res.status(400).json({ error: 'La configuración de tarjeta no es válida.' });
+    }
+    if (updates.options !== undefined) {
+      updates.options = Array.isArray(updates.options)
+        ? updates.options.map(opt => sanitizeInput(String(opt || ''), 50)).filter(Boolean).slice(0, 10)
+        : [];
+    }
+    if (updates.dietaryTags !== undefined) {
+      updates.dietaryTags = Array.isArray(updates.dietaryTags)
+        ? updates.dietaryTags.map(t => sanitizeInput(String(t || ''), 30)).filter(Boolean).slice(0, 6)
+        : [];
     }
     if (updates.name !== undefined) {
       if (typeof updates.name !== 'string' || updates.name.trim().length < 3) {
@@ -802,7 +912,7 @@ app.put('/api/seller/products/:id', verifySellerAuth, async (req, res) => {
         return res.status(400).json({ error: 'El nombre del producto debe tener al menos 3 caracteres válidos.' });
       }
     }
-    if (updates.description) updates.description = sanitizeInput(updates.description, 500);
+    if (updates.description !== undefined) updates.description = sanitizeInput(updates.description, 500);
     if (updates.price !== undefined) {
       updates.price = Number(updates.price);
       if (      !Number.isFinite(updates.price) || updates.price <= 0 || updates.price > 99_999_999.99) {
@@ -989,6 +1099,29 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
       const customization = item.customization && typeof item.customization === 'object'
         ? item.customization
         : {};
+      // Validar extras pagos contra la lista autoritativa del producto en el servidor (nunca confiar en precios del cliente)
+      const catalogExtrasMap = new Map(
+        (Array.isArray(product.extras) ? product.extras : []).map(ex => [String(ex.name || '').toLowerCase(), ex])
+      );
+      const validatedExtras = [];
+      if (Array.isArray(customization.extras)) {
+        const seenExtraNames = new Set();
+        for (const reqExtra of customization.extras) {
+          const reqName = sanitizeInput(String((reqExtra && reqExtra.name) || reqExtra || ''), 60);
+          const key = reqName.toLowerCase();
+          if (!key || seenExtraNames.has(key)) continue;
+          const authoritativeExtra = catalogExtrasMap.get(key);
+          if (authoritativeExtra) {
+            seenExtraNames.add(key);
+            validatedExtras.push({
+              name: authoritativeExtra.name,
+              price: Number(authoritativeExtra.price) || 0
+            });
+          }
+        }
+      }
+      const extrasUnitPrice = validatedExtras.reduce((sum, ex) => sum + Number(ex.price || 0), 0);
+
       items.push({
         product: {
           id: product.id,
@@ -1001,11 +1134,17 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
           businessAvatar: product.businessAvatar
         },
         quantity,
+        extrasUnitPrice,
+        unitPrice: Number(product.price) + extrasUnitPrice,
         customization: {
           flavor: sanitizeInput(customization.flavor, 80),
-          dedication: sanitizeInput(customization.dedication, 120),
+          beverage: sanitizeInput(customization.beverage, 80),
+          dedication: sanitizeInput(customization.dedication, 200),
+          cardSignature: sanitizeInput(customization.cardSignature, 80),
+          isAnonymous: customization.isAnonymous === true,
           candle: customization.candle === true,
-          note: sanitizeInput(customization.note, 200)
+          note: sanitizeInput(customization.note, 200),
+          ...(validatedExtras.length > 0 ? { extras: validatedExtras } : {})
         }
       });
     }
@@ -1042,13 +1181,23 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
     const deliveryTime = sanitizeInput(orderData.deliveryTime, 100);
     const comments = sanitizeInput(orderData.comments, 500);
     const cashAmountText = sanitizeInput(String(orderData.cashAmount || ''), 30);
+    const rawGift = orderData.giftDetails && typeof orderData.giftDetails === 'object' ? orderData.giftDetails : null;
+    const giftDetails = rawGift && rawGift.isGift === true ? {
+      isGift: true,
+      recipientName: sanitizeInput(rawGift.recipientName, 80),
+      recipientPhone: typeof rawGift.recipientPhone === 'string' ? rawGift.recipientPhone.replace(/\D/g, '').slice(0, 20) : '',
+      contactPreference: rawGift.contactPreference === 'notify_recipient' ? 'notify_recipient' : 'surprise_buyer',
+      cardMessage: sanitizeInput(rawGift.cardMessage, 220),
+      cardSignature: sanitizeInput(rawGift.cardSignature, 80),
+      isAnonymous: rawGift.isAnonymous === true
+    } : null;
     let bizIndex = 0;
 
     for (const [businessId, businessItems] of itemsByBusiness) {
       bizIndex += 1;
       const business = db.getBusinessById(businessId);
       const promoState = db.computeBusinessPromoState(business);
-      const subtotal = businessItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+      const subtotal = businessItems.reduce((sum, item) => sum + (Number(item.unitPrice ?? item.product.price) * item.quantity), 0);
       const serviceFee = Math.round(subtotal * promoState.serviceFeeRate);
       const waivedServiceFee = promoState.isPromoActive
         ? Math.round(subtotal * promoState.standardServiceFeeRate)
@@ -1077,6 +1226,7 @@ app.post('/api/orders', orderLimiter, async (req, res) => {
         deliveryTime,
         comments,
         cashAmount: cashAmountText,
+        ...(giftDetails ? { giftDetails } : {}),
         paymentMethod,
         ...(paymentMethod === 'transfer' ? {
           transferAlias: sanitizeInput(business.transferAlias, 100),
@@ -1193,6 +1343,7 @@ app.get('/api/orders/:id/status', (req, res) => {
       success: true,
       orderId: order.id,
       status: order.status || 'pendiente',
+      reviewed: Boolean(db.getReviewByOrderId(order.id)),
       updatedAt: order.updatedAt || order.createdAt || null,
       dispute: dispute ? {
         id: dispute.id,
@@ -1205,6 +1356,7 @@ app.get('/api/orders/:id/status', (req, res) => {
         return {
           orderId: relatedOrder.id,
           status: relatedOrder.status || 'pendiente',
+          reviewed: Boolean(db.getReviewByOrderId(relatedOrder.id)),
           updatedAt: relatedOrder.updatedAt || relatedOrder.createdAt || null,
           dispute: relatedDispute ? {
             id: relatedDispute.id,
@@ -1217,6 +1369,97 @@ app.get('/api/orders/:id/status', (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'Error al consultar estado del pedido.' });
+  }
+});
+
+// ============================================================================
+// 10-A. RESEÑAS VERIFICADAS POST-ENTREGA
+// ============================================================================
+
+const reviewLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Demasiadas reseñas enviadas. Intenta más tarde.' }
+});
+
+app.get('/api/businesses/:id/reviews', (req, res) => {
+  try {
+    const businessId = sanitizeInput(req.params.id, 100);
+    const business = db.getBusinessById(businessId);
+    if (!business) {
+      return res.status(404).json({ error: 'Comercio no encontrado.' });
+    }
+    const reviews = db.getReviewsByBusiness(businessId).slice(0, 20).map(r => ({
+      id: r.id,
+      customerName: r.customerName,
+      rating: r.rating,
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      comment: r.comment || '',
+      createdAt: r.createdAt
+    }));
+    res.json({
+      success: true,
+      rating: Number(business.rating) || 0,
+      count: Number(business.reviews) || reviews.length,
+      reviews
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Error al obtener reseñas.' });
+  }
+});
+
+app.post('/api/orders/:id/review', reviewLimiter, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { phone, rating, comment, tags } = req.body || {};
+    const normalizedPhone = typeof phone === 'string' ? phone.replace(/\D/g, '').slice(0, 20) : '';
+    const order = db.getOrderById(id) || db.getOrders().find(o => o.id === id || String(o.id).startsWith(`${id}-`));
+    if (!order) {
+      return res.status(404).json({ error: 'Pedido no encontrado.' });
+    }
+    if (!normalizedPhone || normalizedPhone !== String(order.customerPhone || '').replace(/\D/g, '')) {
+      return res.status(403).json({ error: 'El teléfono no coincide con los datos del pedido.' });
+    }
+    if (order.status !== 'entregado') {
+      return res.status(409).json({ error: 'Podés calificar el pedido una vez que figure como entregado.' });
+    }
+    const existing = db.getReviewByOrderId(order.id);
+    if (existing) {
+      return res.status(409).json({ error: 'Este pedido ya fue calificado.', review: existing });
+    }
+    const numericRating = Number(rating);
+    if (!Number.isInteger(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({ error: 'La calificación debe estar entre 1 y 5 estrellas.' });
+    }
+    const cleanComment = sanitizeInput(typeof comment === 'string' ? comment : '', 300);
+    const allowedTags = new Set([
+      'Llegó a horario',
+      'Hermosa presentación',
+      'Riquísimo',
+      'Excelente atención',
+      'Ideal para regalar'
+    ]);
+    const cleanTags = Array.isArray(tags)
+      ? tags.map(t => sanitizeInput(String(t || ''), 40)).filter(t => allowedTags.has(t)).slice(0, 5)
+      : [];
+
+    const firstName = String(order.customerName || 'Cliente').trim().split(/\s+/)[0] || 'Cliente';
+    const review = db.addReview({
+      orderId: order.id,
+      businessId: order.businessId,
+      customerName: firstName,
+      rating: numericRating,
+      tags: cleanTags,
+      comment: cleanComment
+    });
+    await db.flush();
+    const updatedBiz = db.enrichBusinessWithPromo(db.getBusinessById(order.businessId));
+    res.json({ success: true, review, business: updatedBiz });
+  } catch (err) {
+    console.error('Error al registrar reseña:', err);
+    res.status(500).json({ error: 'Error al registrar la calificación.' });
   }
 });
 

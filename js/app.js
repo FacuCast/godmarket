@@ -26,6 +26,9 @@ class GodMarketApp {
     this.selectedBusiness = 'todos';
     this.currentCategory = 'todos';
     this.currentFilter = 'all';
+    this.currentSort = 'featured';
+    this.activeStoryId = 'cafeterias';
+    this._appliedInitialUrlParams = false;
     try {
       localStorage.removeItem('dulce_user_address');
     } catch(e) {}
@@ -87,6 +90,7 @@ class GodMarketApp {
     this.renderBusinessesSlider();
     this.renderBusinessSpotlight();
     this.renderCategories();
+    this.applyUrlQueryParams();
     this.renderProducts();
     this.updateCartUI();
     this.updateOrdersBadges();
@@ -99,9 +103,45 @@ class GodMarketApp {
     // Suscribirse a cambios en el carrito
     window.cartManager.subscribe(() => {
       this.updateCartUI();
+      this.renderProducts();
       this.updateTransferPaymentOption();
       this.refreshIcons();
     });
+  }
+
+  applyUrlQueryParams() {
+    if (this._appliedInitialUrlParams) return;
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const tienda = (params.get('tienda') || params.get('local') || '').trim();
+      const producto = (params.get('producto') || '').trim();
+      const categoria = (params.get('categoria') || '').trim().toLowerCase();
+      const searchParam = (params.get('s') || params.get('q') || '').trim();
+
+      if (searchParam) {
+        this.searchQuery = searchParam;
+        const input = document.getElementById('main-search-input');
+        const clearBtn = document.getElementById('search-clear-btn');
+        if (input) input.value = searchParam;
+        if (clearBtn) clearBtn.style.display = 'block';
+        this._appliedInitialUrlParams = true;
+      }
+
+      if (['desayunos', 'meriendas', 'brunch', 'boxes'].includes(categoria)) {
+        this.currentCategory = categoria;
+        this._appliedInitialUrlParams = true;
+      }
+
+      if (tienda && window.productManager.getBusinessById(tienda)) {
+        this._appliedInitialUrlParams = true;
+        this.setBusiness(tienda);
+      }
+
+      if (producto && window.productManager.getById(producto)) {
+        this._appliedInitialUrlParams = true;
+        this.openProductModal(producto);
+      }
+    } catch (_) {}
   }
 
   async loadPaymentConfig() {
@@ -459,21 +499,47 @@ class GodMarketApp {
       btnAddModal.addEventListener('click', () => {
         if (this.selectedProductForModal) {
           const qty = parseInt(document.getElementById('modal-qty-val').textContent, 10);
-          const customSection = document.getElementById('modal-customization-options');
-          const hasCustom = customSection && customSection.style.display !== 'none';
-          const dedication = hasCustom ? (document.getElementById('modal-dedication')?.value.trim() || '') : '';
-          const candle = hasCustom ? (document.getElementById('modal-candle-checkbox')?.checked || false) : false;
-          const note = hasCustom ? (document.getElementById('modal-note')?.value.trim() || '') : '';
-          const rawFlavor = hasCustom ? (document.getElementById('modal-selected-flavor')?.value || '') : '';
-          const flavor = (rawFlavor && rawFlavor !== 'Clásica de la Casa' && rawFlavor !== 'Clásica') ? rawFlavor : '';
+          const giftBlock = document.getElementById('modal-gift-card-block');
+          const hasGiftCard = giftBlock && giftBlock.style.display !== 'none';
+          const dedication = hasGiftCard ? (document.getElementById('modal-dedication')?.value.trim() || '') : '';
+          const isAnonymous = hasGiftCard ? (document.getElementById('modal-card-anonymous')?.checked || false) : false;
+          const cardSignature = hasGiftCard && !isAnonymous
+            ? (document.getElementById('modal-card-signature')?.value.trim() || '')
+            : '';
+          const candle = hasGiftCard ? (document.getElementById('modal-candle-checkbox')?.checked || false) : false;
+          const note = document.getElementById('modal-note')?.value.trim() || '';
+          const flavorGroup = document.getElementById('modal-flavor-group');
+          const hasOption = flavorGroup && flavorGroup.style.display !== 'none';
+          const rawOpt = hasOption ? (document.getElementById('modal-selected-flavor')?.value || '') : '';
+          const beverage = (rawOpt && !rawOpt.toLowerCase().startsWith('según descripción')) ? rawOpt : '';
+          const extras = this.getSelectedModalExtras();
 
-          window.cartManager.addItem(this.selectedProductForModal, qty, { dedication, candle, note, flavor });
+          window.cartManager.addItem(this.selectedProductForModal, qty, {
+            beverage,
+            dedication,
+            cardSignature,
+            isAnonymous,
+            candle,
+            note,
+            ...(extras.length > 0 ? { extras } : {})
+          });
           this.playSound('addToCart');
           this.showToast(`${qty}x ${this.selectedProductForModal.name} agregado al pedido`, 'success');
           this.closeModal('product-detail-modal');
         }
       });
     }
+
+    // Vista previa en vivo de tarjeta con dedicatoria dentro del modal de producto
+    const modalDedication = document.getElementById('modal-dedication');
+    const modalSignature = document.getElementById('modal-card-signature');
+    const modalAnon = document.getElementById('modal-card-anonymous');
+    [modalDedication, modalSignature, modalAnon].forEach(el => {
+      if (el) {
+        el.addEventListener('input', () => this.updateModalGiftCardPreview());
+        el.addEventListener('change', () => this.updateModalGiftCardPreview());
+      }
+    });
 
     // Switcher de Entrega (Delivery / Retiro)
     document.querySelectorAll('.delivery-tab').forEach(tab => {
@@ -508,11 +574,19 @@ class GodMarketApp {
     });
 
     // Limpiar errores visuales en tiempo real mientras el usuario escribe
-    const checkoutInputs = ['cust-name', 'cust-phone', 'cust-address', 'cust-time', 'cust-cash-amount'];
+    const checkoutInputs = ['cust-name', 'cust-phone', 'cust-address', 'cust-time', 'cust-cash-amount', 'gift-recipient-name'];
     checkoutInputs.forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('input', () => el.classList.remove('is-invalid'));
+      }
+    });
+
+    ['gift-card-message', 'gift-card-signature', 'gift-card-anonymous'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', () => this.updateCheckoutGiftCardPreview());
+        el.addEventListener('change', () => this.updateCheckoutGiftCardPreview());
       }
     });
 
@@ -583,50 +657,63 @@ class GodMarketApp {
           phoneInput.classList.remove('is-invalid');
         }
 
+        // Validación de Destinatario si es Regalo Sorpresa
+        const isGift = document.getElementById('checkout-is-gift')?.value === 'true';
+        const giftRecipientInput = document.getElementById('gift-recipient-name');
+        const giftRecipientName = giftRecipientInput ? giftRecipientInput.value.trim() : '';
+        if (isGift) {
+          if (!giftRecipientName || giftRecipientName.length < 2) {
+            if (giftRecipientInput) giftRecipientInput.classList.add('is-invalid');
+            isValid = false;
+            if (!firstInvalidField) firstInvalidField = giftRecipientInput;
+          } else if (giftRecipientInput) {
+            giftRecipientInput.classList.remove('is-invalid');
+          }
+        }
+
         // Validación de Dirección (Obligatoria solo si es Envío a Domicilio)
         const isDelivery = window.cartManager.deliveryType === 'delivery';
         if (isDelivery) {
           const addressVal = addressInput ? addressInput.value.trim() : '';
+          const zoneVal = document.getElementById('cust-zone')?.value.trim() || '';
+          let addressVerifiedOnMap = false;
           if (!addressVal || addressVal.length < 4) {
             if (addressInput) addressInput.classList.add('is-invalid');
             isValid = false;
             if (!firstInvalidField) firstInvalidField = addressInput;
           } else {
             if (addressInput) addressInput.classList.remove('is-invalid');
-            const locationResolved = await this.resolveDeliveryAddress(addressVal);
-            if (!locationResolved) {
-              this.showToast('No pudimos ubicar esa dirección. Marcá el punto exacto en el mapa para verificar la cobertura.', 'warn');
-              if (addressInput) addressInput.focus();
-              return;
-            }
+            addressVerifiedOnMap = await this.resolveDeliveryAddress(addressVal, zoneVal);
           }
 
-          // Validación de Radio de Entrega del Vendedor
-          const outOfRange = [];
-          window.cartManager.items.forEach(item => {
-            const b = window.productManager.getBusinessById(item.product.businessId);
-            if (b) {
-              const bLat = b.lat !== undefined ? b.lat : -34.42157;
-              const bLng = b.lng !== undefined ? b.lng : -58.73665;
-              const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
-              const maxRadius = b.deliveryRadiusKm || 5.0;
-              if (dist > maxRadius) {
-                if (!outOfRange.some(o => o.name === b.name)) {
-                  outOfRange.push({ name: b.name, dist, maxRadius });
+          // Validación de Radio de Entrega del Vendedor solo cuando tenemos ubicación verificada
+          if (addressVerifiedOnMap) {
+            const outOfRange = [];
+            window.cartManager.items.forEach(item => {
+              const b = window.productManager.getBusinessById(item.product.businessId);
+              if (b) {
+                const bLat = b.lat !== undefined ? b.lat : -34.42157;
+                const bLng = b.lng !== undefined ? b.lng : -58.73665;
+                const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
+                const maxRadius = b.deliveryRadiusKm || 5.0;
+                if (dist > maxRadius) {
+                  if (!outOfRange.some(o => o.name === b.name)) {
+                    outOfRange.push({ name: b.name, dist, maxRadius });
+                  }
                 }
               }
-            }
-          });
+            });
 
-          if (outOfRange.length > 0) {
-            const listStr = outOfRange.map(o => `• ${o.name}: estás a ${o.dist} km (su radio máximo de envío es ${o.maxRadius} km)`).join('\n');
-            const switchPickup = confirm(`Atención de cobertura:\nTu dirección está fuera del radio de entrega a domicilio para:\n${listStr}\n\n¿Deseás cambiar tu pedido a 'Retiro en local' sin cargo?`);
-            if (switchPickup) {
-              window.cartManager.setDeliveryType('pickup');
-              this.switchDeliveryType('pickup');
-            } else {
-              this.showToast("Cambiá tu dirección o seleccioná retiro en local", 'warn');
-              return;
+            if (outOfRange.length > 0) {
+              const listStr = outOfRange.map(o => `• ${o.name}: estás a ${o.dist} km (su radio máximo de envío es ${o.maxRadius} km)`).join('\n');
+              const switchPickup = confirm(`Atención de cobertura:\nTu dirección está fuera del radio de entrega a domicilio para:\n${listStr}\n\n¿Deseás cambiar tu pedido a 'Retiro en local' sin cargo?`);
+              if (switchPickup) {
+                window.cartManager.setDeliveryType('pickup');
+                this.switchDeliveryType('pickup');
+              } else {
+                this.showToast("Cambiá tu dirección o seleccioná retiro en local", 'warn');
+                return;
+              }
             }
           }
         }
@@ -665,6 +752,18 @@ class GodMarketApp {
         }
 
         // Si todo es válido, preparar datos y procesar la orden
+        const giftPrefChecked = document.querySelector('input[name="gift-contact-pref"]:checked');
+        const giftAnon = Boolean(document.getElementById('gift-card-anonymous')?.checked);
+        const giftDetails = isGift ? {
+          isGift: true,
+          recipientName: giftRecipientName,
+          recipientPhone: document.getElementById('gift-recipient-phone')?.value.trim() || '',
+          contactPreference: giftPrefChecked ? giftPrefChecked.value : 'surprise_buyer',
+          cardMessage: document.getElementById('gift-card-message')?.value.trim() || '',
+          cardSignature: giftAnon ? '' : (document.getElementById('gift-card-signature')?.value.trim() || ''),
+          isAnonymous: giftAnon
+        } : null;
+
         const formData = {
           fullName: nameVal,
           phone: phoneVal,
@@ -674,7 +773,8 @@ class GodMarketApp {
           deliveryTime: timeVal,
           paymentMethod: paymentMethod,
           cashAmount: cashAmountInput?.value.trim() || '',
-          comments: document.getElementById('cust-comments')?.value.trim() || ''
+          comments: document.getElementById('cust-comments')?.value.trim() || '',
+          ...(giftDetails ? { giftDetails } : {})
         };
 
         // Guardar automáticamente datos del cliente en su teléfono para futuras compras
@@ -719,6 +819,7 @@ class GodMarketApp {
     if (addressField) {
       addressField.style.display = (type === 'delivery') ? 'block' : 'none';
     }
+    this.updateCheckoutCoverageBanner();
   }
 
   icon(name, size = 16, className = '') {
@@ -773,13 +874,15 @@ class GodMarketApp {
     this.openModal('address-picker-modal');
   }
 
-  async resolveDeliveryAddress(address) {
+  async resolveDeliveryAddress(address, zone = '') {
     if (address === this.locationCoordsAddress) return true;
 
     try {
-      const query = `${address}, Garín, Partido de Escobar, Buenos Aires, Argentina`;
+      const areaSuffix = zone ? `${zone}, Argentina` : 'Buenos Aires, Argentina';
+      const query = `${address}, ${areaSuffix}`;
       const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1`, {
-        headers: { 'Accept-Language': 'es' }
+        headers: { 'Accept-Language': 'es' },
+        signal: AbortSignal.timeout(4500)
       });
       if (!response.ok) throw new Error(`No se pudo ubicar la dirección (${response.status}).`);
       const results = await response.json();
@@ -796,7 +899,7 @@ class GodMarketApp {
       this.renderLocationBar();
       return true;
     } catch (error) {
-      console.warn('No se pudo validar la dirección de entrega:', error);
+      console.warn('No se pudo geocodificar automáticamente la dirección:', error);
       return false;
     }
   }
@@ -935,16 +1038,18 @@ class GodMarketApp {
     if (storiesSection) storiesSection.hidden = !hasCatalog;
 
     const stories = [
-      { id: 'cafeterias', name: 'Cafeterías', icon: 'coffee' },
-      { id: 'desayunos', name: 'Desayunos', icon: 'croissant' },
-      { id: 'healthy', name: 'Healthy', icon: 'leaf' },
-      { id: 'bebidas', name: 'Bebidas', icon: 'drinks' },
-      { id: 'pasteleria', name: 'Pastelería', icon: 'patisserie' },
-      { id: 'boxes', name: 'Boxes', icon: 'gift' }
+      { id: 'cafeterias', name: 'Cafeterías', icon: 'coffee', category: 'todos' },
+      { id: 'desayunos', name: 'Desayunos', icon: 'croissant', category: 'desayunos' },
+      { id: 'boxes', name: 'Boxes Regalo', icon: 'gift', category: 'boxes' },
+      { id: 'healthy', name: 'Brunch', icon: 'leaf', category: 'brunch' },
+      { id: 'bebidas', name: 'Café y Té', icon: 'drinks', category: 'meriendas' },
+      { id: 'pasteleria', name: 'Todo el menú', icon: 'patisserie', category: 'todos' }
     ];
 
     container.innerHTML = stories.map(s => {
-      const isActive = (s.id === 'cafeterias' && this.selectedBusiness === 'todos' && this.currentCategory === 'todos') || (this.currentCategory === s.id);
+      const isActive = this.activeStoryId
+        ? this.activeStoryId === s.id
+        : (s.category === this.currentCategory && (s.id === 'cafeterias' ? this.currentCategory === 'todos' : true));
       return `
         <button type="button" class="story-bubble ${isActive ? 'active' : ''}"
                 aria-pressed="${isActive}"
@@ -961,38 +1066,27 @@ class GodMarketApp {
 
   handleCategoryClick(id) {
     this.playSound('tap');
+    this.activeStoryId = id;
+    this.selectedBusiness = 'todos';
+
+    const categoryByStory = {
+      cafeterias: 'todos',
+      desayunos: 'desayunos',
+      healthy: 'brunch',
+      bebidas: 'meriendas',
+      pasteleria: 'todos',
+      boxes: 'boxes'
+    };
+    this.currentCategory = categoryByStory[id] || id || 'todos';
+    this.renderStories();
+    this.renderBusinessesSlider();
+    this.renderBusinessSpotlight();
+    this.renderProducts();
+
     if (id === 'cafeterias') {
-      this.selectedBusiness = 'todos';
-      this.currentCategory = 'todos';
-      this.renderStories();
       const cafSec = document.getElementById('cafeterias-section') || document.querySelector('.cafeterias-god-section') || document.querySelector('.stores-py-section');
       if (cafSec) cafSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (id === 'healthy') {
-      this.selectedBusiness = 'todos';
-      this.currentCategory = 'brunch';
-      this.renderStories();
-      this.renderProducts();
-      const prodSec = document.getElementById('products-section-container');
-      if (prodSec) prodSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (id === 'bebidas') {
-      this.selectedBusiness = 'todos';
-      this.currentCategory = 'meriendas';
-      this.renderStories();
-      this.renderProducts();
-      const prodSec = document.getElementById('products-section-container');
-      if (prodSec) prodSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else if (id === 'pasteleria') {
-      this.selectedBusiness = 'todos';
-      this.currentCategory = 'todos';
-      this.renderStories();
-      this.renderProducts();
-      const prodSec = document.getElementById('products-section-container');
-      if (prodSec) prodSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
-      this.selectedBusiness = 'todos';
-      this.currentCategory = id;
-      this.renderStories();
-      this.renderProducts();
       const prodSec = document.getElementById('products-section-container');
       if (prodSec) prodSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
@@ -1082,7 +1176,11 @@ class GodMarketApp {
 
     const filters = [
       { id: 'all', label: 'Todos los locales', icon: 'grid' },
-      { id: 'near', label: 'Más cercanos', icon: 'map-pin' }
+      { id: 'open', label: 'Abiertos ahora', icon: 'clock' },
+      { id: 'promo', label: '0% Servicio', icon: 'award' },
+      { id: 'inRange', label: 'En tu zona', icon: 'delivery' },
+      { id: 'near', label: 'Más cercanos', icon: 'map-pin' },
+      { id: 'freeShipping', label: 'Envío bonificado', icon: 'gift' }
     ];
 
     container.innerHTML = filters.map(f => `
@@ -1140,9 +1238,12 @@ class GodMarketApp {
     }
 
     container.innerHTML = businesses.map(b => {
-      const reachBadge = b.inDeliveryRange
-        ? `<div class="cafeteria-reach-overlay in-range">${this.icon('delivery', 12)}<span>En tu zona</span></div>`
-        : `<div class="cafeteria-reach-overlay out-range">${this.icon('store', 12)}<span>Solo retiro</span></div>`;
+      const isOpen = b.isOpen !== false;
+      const reachBadge = !isOpen
+        ? `<div class="cafeteria-reach-overlay is-closed">${this.icon('calendar', 12)}<span>Cerrado · Programá</span></div>`
+        : (b.inDeliveryRange
+          ? `<div class="cafeteria-reach-overlay in-range">${this.icon('delivery', 12)}<span>En tu zona</span></div>`
+          : `<div class="cafeteria-reach-overlay out-range">${this.icon('store', 12)}<span>Solo retiro</span></div>`);
       const isPromo = window.productManager.isBusinessPromoActive
         ? window.productManager.isBusinessPromoActive(b)
         : Boolean(b.isPromoActive);
@@ -1150,9 +1251,17 @@ class GodMarketApp {
         ? `<div class="cafeteria-promo-float-badge"><span class="promo-dot"></span><span>Precio de local · 0% servicio</span></div>`
         : '';
       const distLabel = this.formatDistanceLabel(b.computedDistanceKm !== null && b.computedDistanceKm !== undefined ? b.computedDistanceKm : parseFloat(b.distance));
+      const ratingBadge = Number(b.reviews || 0) > 0 && Number(b.rating || 0) > 0
+        ? `<span class="gm-inline-label" style="color: var(--primary); font-weight: 700;">${this.icon('star-filled', 11)} ${Number(b.rating).toFixed(1)} (${b.reviews})</span>`
+        : '';
+      const capacityLabel = b.dailySlotsRemaining !== null && b.dailySlotsRemaining !== undefined
+        ? (b.dailySlotsRemaining === 0
+          ? `<span style="color: var(--warning); font-weight: 600;">Cupo hoy completo</span>`
+          : (b.dailySlotsRemaining <= 4 ? `<span style="color: var(--primary); font-weight: 600;">Quedan ${b.dailySlotsRemaining} cupos hoy</span>` : ''))
+        : '';
 
       return `
-        <div class="cafeteria-god-card" role="button" tabindex="0" aria-label="Ver menú de ${this.escapeHTML(b.name)}" onclick="window.app.setBusiness('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Ver menú de ${this.escapeHTML(b.name)}">
+        <div class="cafeteria-god-card ${isOpen ? '' : 'is-store-closed'}" role="button" tabindex="0" aria-label="Ver menú de ${this.escapeHTML(b.name)}" onclick="window.app.setBusiness('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Ver menú de ${this.escapeHTML(b.name)}">
           <div class="cafeteria-card-img-wrap" style="position: relative;">
             <img class="cafeteria-card-img" src="${this.escapeHTML(this.safeImageUrl(b.cover, 'assets/images/lumiere_cafe.webp'))}" alt="${this.escapeHTML(b.name)}" loading="lazy">
             ${promoBadgeHtml}
@@ -1162,9 +1271,10 @@ class GodMarketApp {
             <h4 class="cafeteria-card-title">${this.escapeHTML(b.name)}</h4>
             <p class="cafeteria-card-sub">${this.escapeHTML(b.tagline)}</p>
             <div class="cafeteria-card-meta">
+              ${ratingBadge ? `${ratingBadge}<span>·</span>` : ''}
               <span>${this.escapeHTML(distLabel || b.neighborhood || 'Garín')}</span>
               <span>·</span>
-              <span>Radio ${b.deliveryRadiusKm || 5} km</span>
+              <span>${capacityLabel || (isOpen ? `Radio ${b.deliveryRadiusKm || 5} km` : 'Acepta reservas')}</span>
             </div>
           </div>
         </div>
@@ -1302,6 +1412,10 @@ class GodMarketApp {
           <div class="store-profile-avatar-wrap">${this.avatarIcon(business.avatar, 24)}</div>
           
           <div class="store-profile-header-actions">
+            <button type="button" class="btn-close-store-view gm-inline-label" onclick="window.app.shareCurrentStoreLink('${this.escapeHTML(business.id)}')" title="Copiar enlace directo de esta tienda">
+              ${this.icon('share', 13)}
+              <span>Compartir</span>
+            </button>
             <a href="https://wa.me/${contactPhone}?text=${encodeURIComponent(contactText)}"
                target="_blank" rel="noopener noreferrer" class="btn-chat-seller">
               ${this.icon('whatsapp', 15)}
@@ -1329,20 +1443,31 @@ class GodMarketApp {
               <span class="gm-inline-label">${this.icon('clock', 13)} ${this.escapeHTML(business.schedule || 'Horario a confirmar')}</span>
             </div>
 
-            <!-- Badge dinámico de Cobertura -->
-            <div style="margin-top: 10px;">
+            <!-- Badge dinámico de Cobertura, Estado, Calificación y Cupo -->
+            <div style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap;">
+              ${Number(business.reviews || 0) > 0 && Number(business.rating || 0) > 0
+                ? `<span class="coverage-badge in-range" style="border-color: rgba(200,169,106,0.45); color: var(--primary); background: rgba(200,169,106,0.12);">${this.icon('star-filled', 13)} ${Number(business.rating).toFixed(1)} (${business.reviews} ${business.reviews === 1 ? 'reseña' : 'reseñas'})</span>`
+                : ''}
+              ${business.isOpen === false
+                ? `<span class="coverage-badge out-range">${this.icon('calendar', 13)} Cerrado ahora · Podés programar tu desayuno</span>`
+                : `<span class="coverage-badge in-range">${this.icon('check-circle', 13)} Abierto recibiendo pedidos</span>`}
+              ${business.dailySlotsRemaining !== null && business.dailySlotsRemaining !== undefined
+                ? (business.dailySlotsRemaining === 0
+                  ? `<span class="coverage-badge out-range">${this.icon('calendar', 13)} Cupo de hoy completo · Programá para mañana</span>`
+                  : `<span class="coverage-badge in-range">${this.icon('package', 13)} Quedan ${business.dailySlotsRemaining} de ${business.dailyOrderLimit} cupos hoy</span>`)
+                : ''}
               ${inRange
                 ? `<span class="coverage-badge in-range">${this.icon('delivery', 13)} En tu zona (${this.escapeHTML(distText)} · Radio hasta ${radius} km)</span>`
                 : `<span class="coverage-badge out-range">${this.icon('store', 13)} Fuera de radio (${this.escapeHTML(distText)} · Máx ${radius} km · Solo retiro)</span>`}
             </div>
           </div>
 
-          <!-- Política de Envío -->
+          <!-- Política de Envío y Horario de Corte -->
           <div class="store-profile-policy-box">
             ${this.icon('delivery', 18)}
             <div>
               <strong style="color: var(--cream);">Logística a cargo de ${this.escapeHTML(business.name)}:</strong>
-              <div>El local coordina la entrega. Demora estimada: <strong>${this.escapeHTML(business.deliveryTime || 'a confirmar')}</strong>. Costo de envío: ${window.cartManager.formatCurrency(deliveryFee)}. Envío bonificado desde ${window.cartManager.formatCurrency(freeShippingFrom)}.</div>
+              <div>El local coordina la entrega. Demora estimada: <strong>${this.escapeHTML(business.deliveryTime || 'a confirmar')}</strong>. Costo de envío: ${window.cartManager.formatCurrency(deliveryFee)}. Envío bonificado desde ${window.cartManager.formatCurrency(freeShippingFrom)}.${Number.isInteger(business.orderCutoffHour) ? ` <strong>Reservas para mañana hasta las ${String(business.orderCutoffHour).padStart(2, '0')}:00 hs.</strong>` : ''}</div>
               <div class="gm-inline-label" style="margin-top: 6px; font-size: 0.74rem; font-weight: 600; color: ${inRange ? 'var(--success)' : 'var(--danger)'};">
                 ${inRange
                   ? `${this.icon('check-circle', 13)} Tu dirección está dentro del radio de entrega (${this.escapeHTML(distText)} / ${radius} km).`
@@ -1350,9 +1475,47 @@ class GodMarketApp {
               </div>
             </div>
           </div>
+
+          <!-- Reseñas Verificadas del Local -->
+          <div id="store-verified-reviews-wrap" class="store-verified-reviews-wrap"></div>
         </div>
       </div>
     `;
+    this.loadBusinessReviews(business.id);
+  }
+
+  async loadBusinessReviews(businessId) {
+    const wrap = document.getElementById('store-verified-reviews-wrap');
+    if (!wrap || !businessId) return;
+    try {
+      const res = await fetch(`/api/businesses/${encodeURIComponent(businessId)}/reviews`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.reviews) || data.reviews.length === 0) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = `
+        <div class="store-reviews-header">
+          <span class="gm-inline-label" style="color: var(--primary); font-weight: 700; font-size: 0.8rem;">
+            ${this.icon('star-filled', 14)}
+            <span>Opiniones verificadas (${data.count || data.reviews.length})</span>
+          </span>
+        </div>
+        <div class="store-reviews-strip">
+          ${data.reviews.slice(0, 4).map(r => `
+            <div class="store-review-card">
+              <div class="store-review-top">
+                <strong>${this.escapeHTML(r.customerName || 'Cliente')}</strong>
+                <span class="store-review-stars">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)))}</span>
+              </div>
+              ${Array.isArray(r.tags) && r.tags.length > 0 ? `<div class="store-review-tags">${r.tags.slice(0, 3).map(t => `<span>${this.escapeHTML(t)}</span>`).join('')}</div>` : ''}
+              ${r.comment ? `<p class="store-review-comment">“${this.escapeHTML(r.comment)}”</p>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (_) {}
   }
 
   renderCategories() {
@@ -1376,8 +1539,32 @@ class GodMarketApp {
     `).join('');
   }
 
+  setSort(sortMode) {
+    this.currentSort = sortMode || 'featured';
+    this.playSound('tap');
+    this.renderProducts();
+  }
+
+  shareCurrentStoreLink(businessId) {
+    const url = `${window.location.origin}/?tienda=${encodeURIComponent(businessId)}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(() => {
+        this.playSound('copy');
+        this.showToast('Link de la tienda copiado para compartir', 'success');
+      }).catch(() => this.showToast('No se pudo copiar el link', 'warn'));
+    }
+  }
+
   setCategory(catId) {
     this.currentCategory = catId;
+    const storyByCategory = {
+      todos: 'cafeterias',
+      desayunos: 'desayunos',
+      brunch: 'healthy',
+      meriendas: 'bebidas',
+      boxes: 'boxes'
+    };
+    this.activeStoryId = storyByCategory[catId] || '';
     const navKeyByCategory = {
       todos: 'home',
       desayunos: 'desayunos',
@@ -1386,6 +1573,7 @@ class GodMarketApp {
       boxes: 'boxes'
     };
     this.setDesktopNavActive(navKeyByCategory[catId] || '');
+    this.renderStories();
     this.renderCategories();
     this.renderProducts();
   }
@@ -1405,6 +1593,12 @@ class GodMarketApp {
     const allowedBizIds = new Set(filteredBusinesses.map(b => b.id));
     if (this.selectedBusiness === 'todos' && (this.onlyInRange || this.currentFilter !== 'all')) {
       products = products.filter(p => allowedBizIds.has(p.businessId));
+    }
+
+    if (this.currentSort === 'price_asc') {
+      products = [...products].sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+    } else if (this.currentSort === 'price_desc') {
+      products = [...products].sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
     }
 
     if (products.length === 0) {
@@ -1519,12 +1713,19 @@ class GodMarketApp {
 
       container.innerHTML = `
         <div class="section-container animate-fade">
-          <div class="section-header">
+          <div class="section-header" style="flex-wrap: wrap; gap: 10px;">
             <div>
               <h3 class="section-title">${title}</h3>
               <p class="section-subtitle">${subtitle}</p>
             </div>
-            <span class="badge-count">${products.length}</span>
+            <div class="catalog-sort-bar">
+              <select class="catalog-sort-select" aria-label="Ordenar productos" onchange="window.app.setSort(this.value)">
+                <option value="featured" ${this.currentSort === 'featured' ? 'selected' : ''}>Destacados</option>
+                <option value="price_asc" ${this.currentSort === 'price_asc' ? 'selected' : ''}>Menor precio</option>
+                <option value="price_desc" ${this.currentSort === 'price_desc' ? 'selected' : ''}>Mayor precio</option>
+              </select>
+              <span class="badge-count">${products.length}</span>
+            </div>
           </div>
           <div class="products-grid">
             ${products.map(p => this.renderProductCard(p, showStoreMeta)).join('')}
@@ -1549,9 +1750,15 @@ class GodMarketApp {
     }
     const cleanTag = this.cleanText(product.tag);
     const isPromo = b ? window.productManager.isBusinessPromoActive(b) : Boolean(product.isPromoActive);
+    const cartQty = window.cartManager && typeof window.cartManager.getQuantityForProduct === 'function'
+      ? window.cartManager.getQuantityForProduct(product.id)
+      : 0;
+    const dietaryHtml = Array.isArray(product.dietaryTags) && product.dietaryTags.length > 0
+      ? `<div class="product-dietary-row">${product.dietaryTags.slice(0, 3).map(t => `<span class="product-dietary-pill">${this.escapeHTML(t)}</span>`).join('')}</div>`
+      : '';
 
     return `
-      <div class="product-card" onclick="window.app.openProductModal('${product.id}')">
+      <div class="product-card ${cartQty > 0 ? 'in-cart' : ''}" onclick="window.app.openProductModal('${product.id}')">
         <div class="product-image-container">
           <img class="product-image" src="${this.escapeHTML(this.safeImageUrl(product.image, 'https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=800&q=80'))}" alt="${this.escapeHTML(product.name)}" loading="lazy"
                onerror="this.src='https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?auto=format&fit=crop&w=800&q=80'">
@@ -1575,6 +1782,7 @@ class GodMarketApp {
           ` : ''}
           <h4 class="product-title">${this.escapeHTML(product.name)}</h4>
           <p class="product-desc-short">${this.escapeHTML(product.description)}</p>
+          ${dietaryHtml}
           <div class="product-portion-tag">
             ${this.icon('utensils', 12)}
             <span>${this.escapeHTML(product.portion || '1 o 2 personas')}</span>
@@ -1588,12 +1796,20 @@ class GodMarketApp {
                 ? `<div class="product-promo-caption">Precio de local · 0% servicio</div>`
                 : ''}
             </div>
-            <button class="add-to-cart-btn" 
-                    onclick="window.app.quickAddToCart('${product.id}', event)" 
-                    aria-label="Agregar al carrito"
-                    title="Agregar al carrito">
-              ${this.icon('plus', 17)}
-            </button>
+            ${cartQty > 0 ? `
+              <div class="card-inline-stepper" onclick="event.stopPropagation()">
+                <button type="button" class="card-stepper-btn" onclick="window.app.decrementProductFromCard('${product.id}', event)" aria-label="Quitar una unidad">${this.icon('minus', 14)}</button>
+                <span class="card-stepper-count">${cartQty}</span>
+                <button type="button" class="card-stepper-btn" onclick="window.app.quickAddToCart('${product.id}', event)" aria-label="Sumar una unidad">${this.icon('plus', 14)}</button>
+              </div>
+            ` : `
+              <button class="add-to-cart-btn" 
+                      onclick="window.app.quickAddToCart('${product.id}', event)" 
+                      aria-label="Agregar al carrito"
+                      title="Agregar al carrito">
+                ${this.icon('plus', 17)}
+              </button>
+            `}
           </div>
         </div>
       </div>
@@ -1650,6 +1866,10 @@ class GodMarketApp {
     document.getElementById('modal-qty-val').textContent = '1';
     const dedication = document.getElementById('modal-dedication');
     if (dedication) dedication.value = '';
+    const signature = document.getElementById('modal-card-signature');
+    if (signature) signature.value = '';
+    const anonCheck = document.getElementById('modal-card-anonymous');
+    if (anonCheck) anonCheck.checked = false;
     const note = document.getElementById('modal-note');
     if (note) note.value = '';
 
@@ -1671,39 +1891,73 @@ class GodMarketApp {
       };
     }
 
-    // Manejar selección interactiva de gustos / rellenos
-    const supportsCustom = product.category === 'tortas' || product.category === 'desayunos' || product.category === 'boxes';
-    const flavorChips = document.querySelectorAll('#modal-flavor-chips .flavor-chip');
+    // Opciones de infusión / variantes (usa opciones definidas por el comercio o sugerencias de desayuno)
+    const sellerOptions = Array.isArray(product.options) && product.options.length > 0 ? product.options : null;
+    const defaultBreakfastOptions = ['desayunos', 'boxes', 'meriendas'].includes(product.category)
+      ? ['Según descripción', 'Café con leche', 'Café americano', 'Jugo natural', 'Té en hebras', 'Mate cocido']
+      : null;
+    const optionList = sellerOptions || defaultBreakfastOptions;
+    const optionGroup = document.getElementById('modal-flavor-group');
+    const optionChipsWrap = document.getElementById('modal-flavor-chips');
     const hiddenFlavor = document.getElementById('modal-selected-flavor');
     const flavorBadge = document.getElementById('modal-flavor-badge');
     const flavorBadgeText = document.getElementById('modal-flavor-badge-text');
-    if (hiddenFlavor) hiddenFlavor.value = supportsCustom ? 'Clásica de la Casa' : '';
-    if (flavorBadge) flavorBadge.style.display = supportsCustom ? 'inline-flex' : 'none';
-    if (flavorBadgeText) flavorBadgeText.textContent = 'Clásica';
 
-    flavorChips.forEach((chip, i) => {
-      chip.classList.toggle('active', i === 0);
-      chip.onclick = () => {
-        flavorChips.forEach(c => c.classList.remove('active'));
-        chip.classList.add('active');
-        this.playSound('tap');
-        const flavor = chip.dataset.flavor;
-        if (hiddenFlavor) hiddenFlavor.value = flavor;
-        if (flavorBadgeText) {
-          flavorBadgeText.textContent = (flavor === 'Clásica de la Casa' || flavor === 'Clásica')
-            ? 'Clásica'
-            : flavor;
-        }
-        
-        this.switchModalCakeImage(flavor, product);
-      };
-    });
+    if (optionList && optionChipsWrap) {
+      if (optionGroup) optionGroup.style.display = 'block';
+      optionChipsWrap.innerHTML = optionList.map((opt, idx) => `
+        <button type="button" class="flavor-chip ${idx === 0 ? 'active' : ''}" data-flavor="${this.escapeHTML(opt)}">${this.escapeHTML(opt)}</button>
+      `).join('');
+      if (hiddenFlavor) hiddenFlavor.value = optionList[0];
+      if (flavorBadge) flavorBadge.style.display = 'none';
 
-    // Mostrar sección de velita/dedicatoria y gustos especialmente para tortas, desayunos y boxes
-    const customSection = document.getElementById('modal-customization-options');
-    if (customSection) {
-      customSection.style.display = supportsCustom ? 'block' : 'none';
+      optionChipsWrap.querySelectorAll('.flavor-chip').forEach(chip => {
+        chip.onclick = () => {
+          optionChipsWrap.querySelectorAll('.flavor-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          this.playSound('tap');
+          const val = chip.dataset.flavor || '';
+          if (hiddenFlavor) hiddenFlavor.value = val;
+          if (flavorBadge && flavorBadgeText) {
+            const isDefault = val.toLowerCase().startsWith('según descripción');
+            flavorBadge.style.display = isDefault ? 'none' : 'inline-flex';
+            flavorBadgeText.textContent = val;
+          }
+        };
+      });
+    } else {
+      if (optionGroup) optionGroup.style.display = 'none';
+      if (hiddenFlavor) hiddenFlavor.value = '';
+      if (flavorBadge) flavorBadge.style.display = 'none';
     }
+
+    // Renderizar adicionales pagos opcionales del producto (taza, globo, jugo extra, etc.)
+    const extrasGroup = document.getElementById('modal-extras-group');
+    const extrasListEl = document.getElementById('modal-extras-list');
+    const productExtras = Array.isArray(product.extras) ? product.extras.filter(ex => ex && ex.name) : [];
+    if (extrasGroup && extrasListEl) {
+      if (productExtras.length > 0) {
+        extrasGroup.style.display = 'block';
+        extrasListEl.innerHTML = productExtras.map((ex, idx) => `
+          <label class="modal-extra-item">
+            <input type="checkbox" class="modal-extra-checkbox" data-extra-name="${this.escapeHTML(ex.name)}" data-extra-price="${Number(ex.price) || 0}" onchange="window.app.handleModalExtraToggle(this)">
+            <span class="modal-extra-name">${this.escapeHTML(ex.name)}</span>
+            <span class="modal-extra-price">+${window.cartManager.formatCurrency(Number(ex.price) || 0)}</span>
+          </label>
+        `).join('');
+      } else {
+        extrasGroup.style.display = 'none';
+        extrasListEl.innerHTML = '';
+      }
+    }
+
+    // Mostrar bloque de tarjeta dedicatoria y velita en desayunos, boxes, tortas o si el local lo habilitó
+    const allowGift = product.allowGiftCard !== false && ['desayunos', 'boxes', 'tortas', 'meriendas'].includes(product.category || 'desayunos');
+    const giftBlock = document.getElementById('modal-gift-card-block');
+    if (giftBlock) giftBlock.style.display = allowGift ? 'block' : 'none';
+    const customSection = document.getElementById('modal-customization-options');
+    if (customSection) customSection.style.display = 'block';
+    this.updateModalGiftCardPreview();
 
     // Actualizar texto del botón con precio calculado
     this.updateModalAddButton(1);
@@ -1711,46 +1965,79 @@ class GodMarketApp {
     this.openModal('product-detail-modal');
   }
 
-  switchModalCakeImage(flavor, product) {
-    const img = document.getElementById('modal-product-img');
-    if (!img) return;
+  getSelectedModalExtras() {
+    const checkboxes = document.querySelectorAll('#modal-extras-list .modal-extra-checkbox:checked');
+    return Array.from(checkboxes).map(cb => ({
+      name: cb.dataset.extraName || '',
+      price: Number(cb.dataset.extraPrice) || 0
+    })).filter(ex => ex.name);
+  }
 
-    // Catálogo fotográfico gourmet según sabor/relleno
-    const FLAVOR_IMAGES = {
-      'Clásica de la Casa': (product || this.selectedProductForModal)?.image,
-      'Clásica': (product || this.selectedProductForModal)?.image,
-      'Dulce de Leche Repostero': 'https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?auto=format&fit=crop&w=800&q=80',
-      'Dulce de Leche': 'https://images.unsplash.com/photo-1563729784474-d77dbb933a9e?auto=format&fit=crop&w=800&q=80',
-      'Nutella & Avellanas': 'https://images.unsplash.com/photo-1606890737304-57a1ca8a5b62?auto=format&fit=crop&w=800&q=80',
-      'Frutos Rojos & Crema': 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=800&q=80',
-      'Frutos Rojos': 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=800&q=80',
-      'Crema Bariloche': 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?auto=format&fit=crop&w=800&q=80'
-    };
+  handleModalExtraToggle(checkbox) {
+    if (checkbox && checkbox.closest('.modal-extra-item')) {
+      checkbox.closest('.modal-extra-item').classList.toggle('is-selected', checkbox.checked);
+    }
+    this.playSound('tap');
+    const qty = parseInt(document.getElementById('modal-qty-val')?.textContent || '1', 10) || 1;
+    this.updateModalAddButton(qty);
+  }
 
-    const targetUrl = FLAVOR_IMAGES[flavor] || (product || this.selectedProductForModal)?.image;
-    if (!targetUrl || img.src === targetUrl) return;
+  updateModalGiftCardPreview() {
+    const dedicationEl = document.getElementById('modal-dedication');
+    const countEl = document.getElementById('modal-dedication-count');
+    const sigRow = document.getElementById('modal-card-signature-row');
+    const sigInput = document.getElementById('modal-card-signature');
+    const anonCheck = document.getElementById('modal-card-anonymous');
+    const previewBox = document.getElementById('modal-live-card-preview');
+    const previewText = document.getElementById('modal-live-card-text');
+    const previewSign = document.getElementById('modal-live-card-sign');
 
-    // Transición suave de fundido cruzado
-    img.style.opacity = '0.3';
-    img.style.transform = 'scale(0.97)';
-    
-    setTimeout(() => {
-      img.src = targetUrl;
-      img.onload = () => {
-        img.style.opacity = '1';
-        img.style.transform = 'scale(1)';
-      };
-      setTimeout(() => {
-        img.style.opacity = '1';
-        img.style.transform = 'scale(1)';
-      }, 150);
-    }, 120);
+    const msg = dedicationEl ? dedicationEl.value : '';
+    const trimmed = msg.trim();
+    if (countEl) countEl.textContent = `${msg.length}/180`;
+    if (sigInput) sigInput.disabled = Boolean(anonCheck && anonCheck.checked);
+
+    if (trimmed.length > 0) {
+      if (sigRow) sigRow.style.display = 'grid';
+      if (previewBox) previewBox.style.display = 'block';
+      if (previewText) previewText.textContent = `“${trimmed}”`;
+      if (previewSign) {
+        if (anonCheck && anonCheck.checked) {
+          previewSign.textContent = '— De alguien muy especial (Anónimo)';
+        } else if (sigInput && sigInput.value.trim()) {
+          previewSign.textContent = `— Con cariño, ${sigInput.value.trim()}`;
+        } else {
+          previewSign.textContent = '';
+        }
+      }
+    } else {
+      if (sigRow) sigRow.style.display = 'none';
+      if (previewBox) previewBox.style.display = 'none';
+    }
+  }
+
+  decrementProductFromCard(productId, event) {
+    if (event) event.stopPropagation();
+    if (window.cartManager && typeof window.cartManager.decrementProduct === 'function') {
+      window.cartManager.decrementProduct(productId);
+      this.playSound('stepDown');
+    }
+  }
+
+  confirmClearCart() {
+    if (window.cartManager.getItemCount() === 0) return;
+    if (confirm('¿Querés vaciar todos los productos de tu carrito?')) {
+      window.cartManager.clearCart();
+      this.playSound('remove');
+      this.showToast('Carrito vaciado', 'info');
+    }
   }
 
   updateModalAddButton(qty) {
     const btn = document.getElementById('btn-add-modal-cart');
     if (!btn || !this.selectedProductForModal) return;
-    const total = this.selectedProductForModal.price * qty;
+    const extrasSum = this.getSelectedModalExtras().reduce((sum, ex) => sum + (Number(ex.price) || 0), 0);
+    const total = (Number(this.selectedProductForModal.price) + extrasSum) * qty;
     btn.innerHTML = `<span>Agregar al Pedido • ${window.cartManager.formatCurrency(total)}</span>`;
   }
 
@@ -1830,6 +2117,11 @@ class GodMarketApp {
 
     // Drawer de Carrito
     this.renderCartDrawerItems();
+    this.renderCartFreeShippingBanner();
+    this.renderCartUpsellSuggestions();
+
+    const clearBtn = document.getElementById('btn-clear-cart');
+    if (clearBtn) clearBtn.style.display = count > 0 ? 'inline-flex' : 'none';
 
     // Resúmenes de precio en Drawer y Checkout (Compatible con IDs y Clases)
     const subtotalEls = [
@@ -1908,16 +2200,26 @@ class GodMarketApp {
 
     if (footer) footer.style.display = 'block';
 
-    list.innerHTML = items.map((item, idx) => `
+    list.innerHTML = items.map((item, idx) => {
+      const unitPrice = window.cartManager.getItemUnitPrice
+        ? window.cartManager.getItemUnitPrice(item)
+        : Number(item.product.price || 0);
+      const extrasHtml = Array.isArray(item.customization?.extras) && item.customization.extras.length > 0
+        ? `<div class="cart-item-custom" style="color: var(--primary);">+ Extras: ${item.customization.extras.map(ex => `${this.escapeHTML(ex.name)} (${window.cartManager.formatCurrency(Number(ex.price) || 0)})`).join(', ')}</div>`
+        : '';
+      return `
       <div class="cart-item">
         <img class="cart-item-img" src="${this.escapeHTML(this.safeImageUrl(item.product.image))}" alt="${this.escapeHTML(item.product.name)}">
         <div class="cart-item-info">
           <div class="cart-item-store-tag gm-inline-label">${this.icon('store', 12)} <span>${this.escapeHTML(item.product.businessName || 'Pastelería')}${item.product.businessNeighborhood ? ' · ' + this.escapeHTML(item.product.businessNeighborhood) : ''}</span></div>
           <div class="cart-item-title">${this.escapeHTML(item.product.name)}</div>
-          ${item.customization?.flavor ? `<div class="cart-item-custom">Gusto: ${this.escapeHTML(item.customization.flavor)}</div>` : ''}
-          ${item.customization?.dedication ? `<div class="cart-item-custom">Dedicatoria: "${this.escapeHTML(item.customization.dedication)}"</div>` : ''}
+          ${item.customization?.beverage ? `<div class="cart-item-custom">Infusión: ${this.escapeHTML(item.customization.beverage)}</div>` : ''}
+          ${item.customization?.flavor ? `<div class="cart-item-custom">Opción: ${this.escapeHTML(item.customization.flavor)}</div>` : ''}
+          ${extrasHtml}
+          ${item.customization?.dedication ? `<div class="cart-item-custom">Tarjeta: "${this.escapeHTML(item.customization.dedication)}"${item.customization.isAnonymous ? ' (Anónimo)' : (item.customization.cardSignature ? ` — ${this.escapeHTML(item.customization.cardSignature)}` : '')}</div>` : ''}
           ${item.customization?.candle ? `<div class="cart-item-custom">Con velita de cumpleaños</div>` : ''}
-          <div class="cart-item-price">${window.cartManager.formatCurrency(item.product.price * item.quantity)}</div>
+          ${item.customization?.note ? `<div class="cart-item-custom">Nota: ${this.escapeHTML(item.customization.note)}</div>` : ''}
+          <div class="cart-item-price">${window.cartManager.formatCurrency(unitPrice * item.quantity)}</div>
         </div>
         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
           <div class="quantity-stepper" style="transform: scale(0.86); transform-origin: right center;">
@@ -1931,7 +2233,83 @@ class GodMarketApp {
           </button>
         </div>
       </div>
+    `;
+    }).join('');
+  }
+
+  renderCartFreeShippingBanner() {
+    const banner = document.getElementById('cart-free-shipping-banner');
+    if (!banner || !window.cartManager || typeof window.cartManager.getVendorShippingProgress !== 'function') return;
+
+    const progressList = window.cartManager.getVendorShippingProgress();
+    if (!progressList.length) {
+      banner.style.display = 'none';
+      banner.innerHTML = '';
+      return;
+    }
+
+    banner.style.display = 'flex';
+    banner.innerHTML = progressList.map(v => `
+      <div class="shipping-progress-item ${v.unlocked ? 'is-unlocked' : ''}">
+        <div class="shipping-progress-top">
+          <span class="gm-inline-label">
+            ${this.icon(v.unlocked ? 'check-circle' : 'delivery', 14)}
+            <span>${v.unlocked
+              ? `<strong>¡Envío sin cargo desbloqueado</strong> en ${this.escapeHTML(v.businessName)}!`
+              : `Te faltan <strong>${window.cartManager.formatCurrency(v.remaining)}</strong> en ${this.escapeHTML(v.businessName)} para envío sin cargo`}</span>
+          </span>
+        </div>
+        <div class="shipping-progress-track">
+          <div class="shipping-progress-fill" style="width: ${v.progressPct}%;"></div>
+        </div>
+      </div>
     `).join('');
+  }
+
+  renderCartUpsellSuggestions() {
+    const container = document.getElementById('cart-upsell-section');
+    if (!container) return;
+
+    const items = window.cartManager.items;
+    if (!items.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    const inCartIds = new Set(items.map(i => i.product && i.product.id));
+    const bizIds = new Set(items.map(i => i.product && i.product.businessId));
+    const suggestions = window.productManager.getAllProducts()
+      .filter(p => p && p.isAvailable !== false && bizIds.has(p.businessId) && !inCartIds.has(p.id))
+      .slice(0, 3);
+
+    if (!suggestions.length) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+
+    container.style.display = 'block';
+    container.innerHTML = `
+      <div class="cart-upsell-title">
+        ${this.icon('sparkles', 14)}
+        <span>Completá tu desayuno del mismo local</span>
+      </div>
+      <div class="cart-upsell-row">
+        ${suggestions.map(p => `
+          <div class="cart-upsell-card">
+            <img src="${this.escapeHTML(this.safeImageUrl(p.image))}" alt="${this.escapeHTML(p.name)}">
+            <div class="cart-upsell-info">
+              <div class="cart-upsell-name">${this.escapeHTML(p.name)}</div>
+              <div class="cart-upsell-price">${window.cartManager.formatCurrency(p.price)}</div>
+            </div>
+            <button type="button" class="cart-upsell-add-btn" onclick="window.app.quickAddToCart('${p.id}', event)" aria-label="Sumar ${this.escapeHTML(p.name)}">
+              ${this.icon('plus', 14)}
+            </button>
+          </div>
+        `).join('')}
+      </div>
+    `;
   }
 
   renderOrderTicket(order) {
@@ -1975,19 +2353,54 @@ class GodMarketApp {
     const cashAmountEl = document.getElementById('ticket-cash-amount');
     if (cashAmountEl) cashAmountEl.textContent = order.totalFormatted;
 
+    // Resumen de Regalo Sorpresa en el ticket de confirmación
+    const ticketGiftEl = document.getElementById('ticket-gift-summary');
+    const gift = order.formData && order.formData.giftDetails && order.formData.giftDetails.isGift
+      ? order.formData.giftDetails
+      : null;
+    if (ticketGiftEl) {
+      if (gift) {
+        ticketGiftEl.style.display = 'block';
+        ticketGiftEl.innerHTML = `
+          <div class="gm-inline-label" style="color: var(--primary); font-weight: 700; font-size: 0.78rem; margin-bottom: 5px;">
+            ${this.icon('gift', 14)}
+            <span>DESAYUNO REGALO SORPRESA</span>
+          </div>
+          <div style="font-size: 0.8rem; color: var(--cream); line-height: 1.5;">
+            <div><strong>Recibe:</strong> ${this.escapeHTML(gift.recipientName || 'A confirmar')}${gift.recipientPhone ? ` · ${this.escapeHTML(gift.recipientPhone)}` : ''}</div>
+            <div><strong>Aviso:</strong> ${gift.contactPreference === 'notify_recipient' ? 'Pueden escribirle sutilmente antes de llegar' : 'Sorpresa total (solo coordinan con vos)'}</div>
+            ${gift.cardMessage ? `<div style="margin-top: 4px; font-style: italic; color: var(--cream-muted);">“${this.escapeHTML(gift.cardMessage)}” ${gift.isAnonymous ? '(Anónimo)' : (gift.cardSignature ? `— ${this.escapeHTML(gift.cardSignature)}` : '')}</div>` : ''}
+          </div>
+        `;
+      } else {
+        ticketGiftEl.style.display = 'none';
+        ticketGiftEl.innerHTML = '';
+      }
+    }
+
     // Detalle de ítems con sanitización anti-XSS
     const itemsContainer = document.getElementById('ticket-items-list');
     if (itemsContainer && order.items) {
-      itemsContainer.innerHTML = order.items.map(it => `
+      itemsContainer.innerHTML = order.items.map(it => {
+        const lineUnit = window.checkoutHandler?.getItemUnitPrice
+          ? window.checkoutHandler.getItemUnitPrice(it)
+          : Number(it.unitPrice ?? it.product.price ?? 0);
+        const extrasLine = Array.isArray(it.customization?.extras) && it.customization.extras.length > 0
+          ? `<div style="font-size: 0.74rem; color: var(--primary);">+ Extras: ${it.customization.extras.map(ex => this.escapeHTML(ex.name)).join(', ')}</div>`
+          : '';
+        return `
         <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px dotted var(--border-light);">
           <div>
             <strong>${it.quantity}x</strong> ${this.escapeHTML(it.product.name)}
-            ${it.customization?.flavor ? `<div style="font-size: 0.74rem; color: var(--text-muted);">Gusto: ${this.escapeHTML(it.customization.flavor)}</div>` : ''}
-            ${it.customization?.dedication ? `<div style="font-size: 0.74rem; color: var(--primary);">Dedicatoria: "${this.escapeHTML(it.customization.dedication)}"</div>` : ''}
+            ${it.customization?.beverage ? `<div style="font-size: 0.74rem; color: var(--text-muted);">Infusión: ${this.escapeHTML(it.customization.beverage)}</div>` : ''}
+            ${it.customization?.flavor ? `<div style="font-size: 0.74rem; color: var(--text-muted);">Opción: ${this.escapeHTML(it.customization.flavor)}</div>` : ''}
+            ${extrasLine}
+            ${it.customization?.dedication ? `<div style="font-size: 0.74rem; color: var(--primary);">Tarjeta: "${this.escapeHTML(it.customization.dedication)}"${it.customization.isAnonymous ? ' (Anónimo)' : (it.customization.cardSignature ? ` — ${this.escapeHTML(it.customization.cardSignature)}` : '')}</div>` : ''}
           </div>
-          <strong style="color: var(--text-main); margin-left: 10px;">${(it.product.price * it.quantity).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })}</strong>
+          <strong style="color: var(--text-main); margin-left: 10px;">${(lineUnit * it.quantity).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 })}</strong>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     // Mostrar sección de transferencia, mercado pago o de efectivo
@@ -2264,6 +2677,10 @@ class GodMarketApp {
             serverOrder.status = statusUpdate.status;
             updated = true;
           }
+          if (statusUpdate.reviewed && !order.reviewed) {
+            order.reviewed = true;
+            updated = true;
+          }
           if (statusUpdate.dispute?.status) latestDispute = statusUpdate.dispute;
         });
 
@@ -2410,8 +2827,16 @@ class GodMarketApp {
             </div>
 
             <div class="order-history-actions">
+              ${order.status === 'entregado' && !order.reviewed ? `
+                <button type="button" class="btn-order-action btn-order-review" onclick="window.app.openReviewModal('${this.escapeHTML(order.orderId)}')" title="Calificar experiencia">
+                  ${this.icon('star-filled', 14)} <span>Calificar</span>
+                </button>
+              ` : ''}
+              <button type="button" class="btn-order-action btn-order-repeat" onclick="window.app.repeatOrder('${this.escapeHTML(order.orderId)}')" title="Volver a agregar estos productos al carrito">
+                ${this.icon('repeat', 14)} <span>Repetir</span>
+              </button>
               <button type="button" class="btn-order-action btn-order-ticket" onclick="window.app.viewOrderTicket('${this.escapeHTML(order.orderId)}')">
-                ${this.icon('receipt', 14)} <span>Ver ticket</span>
+                ${this.icon('receipt', 14)} <span>Ticket</span>
               </button>
               <button type="button" class="btn-order-action btn-order-whatsapp" onclick="window.app.trackOrderWhatsApp('${this.escapeHTML(order.orderId)}')">
                 ${this.icon('whatsapp', 14)} <span>WhatsApp</span>
@@ -2704,6 +3129,362 @@ class GodMarketApp {
     }
   }
 
+  openReviewModal(orderId) {
+    const order = window.checkoutHandler?.getOrderById(orderId);
+    if (!order) return;
+    const orderInput = document.getElementById('review-order-id');
+    const bizNameEl = document.getElementById('review-business-name');
+    const commentEl = document.getElementById('review-comment');
+    if (orderInput) orderInput.value = orderId;
+    if (bizNameEl) {
+      const bizName = order.items?.[0]?.product?.businessName || 'el local';
+      bizNameEl.textContent = bizName;
+    }
+    if (commentEl) commentEl.value = '';
+    document.querySelectorAll('#review-tags-picker .dietary-chip-btn').forEach(btn => btn.classList.remove('active'));
+    this.setReviewStar(5);
+    this.closeModal('orders-history-modal');
+    this.openModal('review-modal');
+  }
+
+  setReviewStar(starValue) {
+    const safeVal = Math.max(1, Math.min(5, Number(starValue) || 5));
+    const input = document.getElementById('review-rating-value');
+    if (input) input.value = String(safeVal);
+    document.querySelectorAll('#review-stars-picker .review-star-btn').forEach(btn => {
+      const n = Number(btn.dataset.star || 0);
+      btn.classList.toggle('active', n <= safeVal);
+    });
+    this.playSound('tap');
+  }
+
+  async submitOrderReview(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const orderId = document.getElementById('review-order-id')?.value || '';
+    const rating = parseInt(document.getElementById('review-rating-value')?.value || '5', 10);
+    const comment = document.getElementById('review-comment')?.value.trim() || '';
+    const tags = Array.from(document.querySelectorAll('#review-tags-picker .dietary-chip-btn.active'))
+      .map(btn => btn.dataset.reviewTag)
+      .filter(Boolean);
+    const order = window.checkoutHandler?.getOrderById(orderId);
+    if (!order) return;
+
+    const serverOrderId = order.serverOrders?.[0]?.id || order.serverOrderIds?.[0] || orderId;
+    const phone = (order.formData && order.formData.phone) || order.customerPhone || '';
+    const btn = document.getElementById('btn-submit-review');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Publicando...';
+    }
+
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(serverOrderId)}/review`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone, rating, comment, tags })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'No se pudo publicar tu calificación.');
+      }
+
+      const history = window.checkoutHandler.getOrderHistory();
+      const idx = history.findIndex(o => o.orderId === orderId);
+      if (idx >= 0) {
+        history[idx].reviewed = true;
+        localStorage.setItem('dulce_orders_history', JSON.stringify(history));
+      }
+      window.productManager?.syncWithBackend?.();
+      this.playSound('orderSuccess');
+      this.closeModal('review-modal');
+      this.showToast('¡Gracias por tu calificación verificada!', 'success');
+    } catch (err) {
+      this.playSound('error');
+      this.showToast(err.message || 'No se pudo enviar la reseña.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = `${this.icon('check-circle', 16)} <span>Publicar calificación</span>`;
+      }
+    }
+  }
+
+  getArgentinaCurrentHour() {
+    try {
+      const hourStr = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        hour: '2-digit',
+        hour12: false
+      }).format(new Date());
+      return parseInt(hourStr, 10);
+    } catch {
+      return new Date().getHours();
+    }
+  }
+
+  repeatOrder(orderId) {
+    const order = window.checkoutHandler?.getOrderById(orderId);
+    if (!order || !Array.isArray(order.items) || order.items.length === 0) {
+      this.showToast('No encontramos productos para repetir en este pedido.', 'warn');
+      return;
+    }
+
+    let addedCount = 0;
+    let skippedCount = 0;
+    order.items.forEach(item => {
+      const fresh = item.product && window.productManager.getById(item.product.id);
+      if (fresh && fresh.isAvailable !== false) {
+        window.cartManager.addItem(fresh, Number(item.quantity) || 1, item.customization || {});
+        addedCount += Number(item.quantity) || 1;
+      } else {
+        skippedCount += 1;
+      }
+    });
+
+    if (addedCount === 0) {
+      this.showToast('Estos productos ya no están disponibles en la carta actual.', 'warn');
+      return;
+    }
+
+    this.playSound('addToCart');
+    this.closeModal('orders-history-modal');
+    this.openModal('cart-drawer-modal');
+    this.showToast(
+      skippedCount > 0
+        ? `Agregamos ${addedCount} productos al carrito (${skippedCount} ya no estaban disponibles).`
+        : `¡Listo! Agregamos ${addedCount} productos de tu pedido anterior al carrito.`,
+      'success'
+    );
+  }
+
+  setCheckoutGiftMode(isGift) {
+    const flag = Boolean(isGift);
+    const hidden = document.getElementById('checkout-is-gift');
+    if (hidden) hidden.value = flag ? 'true' : 'false';
+
+    document.querySelectorAll('.gift-mode-btn').forEach(btn => {
+      btn.classList.toggle('active', (btn.dataset.giftMode === 'gift') === flag);
+    });
+
+    const giftSection = document.getElementById('checkout-gift-section');
+    if (giftSection) giftSection.style.display = flag ? 'block' : 'none';
+
+    const buyerHeading = document.getElementById('checkout-buyer-heading');
+    if (buyerHeading) {
+      buyerHeading.textContent = flag
+        ? '1. Tus datos (quien compra y coordina)'
+        : 'Tus datos de contacto';
+    }
+
+    // Si es regalo y algún ítem ya traía dedicatoria, pre-llenarla si la caja general está vacía
+    if (flag) {
+      const msgEl = document.getElementById('gift-card-message');
+      const sigEl = document.getElementById('gift-card-signature');
+      if (msgEl && !msgEl.value.trim()) {
+        const itemWithCard = window.cartManager.items.find(i => i.customization && i.customization.dedication);
+        if (itemWithCard) {
+          msgEl.value = itemWithCard.customization.dedication;
+          if (sigEl && itemWithCard.customization.cardSignature) {
+            sigEl.value = itemWithCard.customization.cardSignature;
+          }
+        }
+      }
+      this.updateCheckoutGiftCardPreview();
+    }
+
+    this.playSound('tap');
+  }
+
+  syncGiftCoordUI() {
+    document.querySelectorAll('.gift-coord-card').forEach(label => {
+      const input = label.querySelector('input[type="radio"]');
+      label.classList.toggle('active', Boolean(input && input.checked));
+    });
+    this.playSound('tap');
+  }
+
+  updateCheckoutGiftCardPreview() {
+    const msgEl = document.getElementById('gift-card-message');
+    const countEl = document.getElementById('gift-card-count');
+    const sigEl = document.getElementById('gift-card-signature');
+    const anonEl = document.getElementById('gift-card-anonymous');
+    const previewBox = document.getElementById('checkout-gift-card-preview');
+    const previewText = document.getElementById('checkout-gift-card-text');
+    const previewSign = document.getElementById('checkout-gift-card-sign');
+
+    const raw = msgEl ? msgEl.value : '';
+    const trimmed = raw.trim();
+    if (countEl) countEl.textContent = `${raw.length}/220`;
+    if (sigEl) sigEl.disabled = Boolean(anonEl && anonEl.checked);
+
+    if (trimmed.length > 0) {
+      if (previewBox) previewBox.style.display = 'block';
+      if (previewText) previewText.textContent = `“${trimmed}”`;
+      if (previewSign) {
+        if (anonEl && anonEl.checked) {
+          previewSign.textContent = '— De alguien muy especial (Anónimo)';
+        } else if (sigEl && sigEl.value.trim()) {
+          previewSign.textContent = `— Con cariño, ${sigEl.value.trim()}`;
+        } else {
+          previewSign.textContent = '';
+        }
+      }
+    } else if (previewBox) {
+      previewBox.style.display = 'none';
+    }
+  }
+
+  selectScheduleMode(mode, btn) {
+    this._checkoutScheduleMode = mode;
+    document.querySelectorAll('.time-quick-chips .time-chip').forEach(c => c.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    this.playSound('tap');
+
+    const picker = document.getElementById('checkout-schedule-picker');
+    const customDateWrap = document.getElementById('checkout-custom-date-wrap');
+    const custTimeInput = document.getElementById('cust-time');
+
+    if (mode === 'asap') {
+      if (picker) picker.style.display = 'none';
+      if (customDateWrap) customDateWrap.style.display = 'none';
+      if (custTimeInput) {
+        custTimeInput.value = 'Lo antes posible';
+        custTimeInput.classList.remove('is-invalid');
+      }
+      this.updateCheckoutCoverageBanner();
+      return;
+    }
+
+    if (picker) picker.style.display = 'block';
+    if (customDateWrap) customDateWrap.style.display = mode === 'custom' ? 'block' : 'none';
+    if (mode === 'custom') {
+      const dateInput = document.getElementById('checkout-schedule-date');
+      if (dateInput && !dateInput.value) {
+        const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+        dateInput.value = tomorrow.toISOString().slice(0, 10);
+      }
+    }
+    this.syncScheduledTimeValue();
+  }
+
+  selectBreakfastSlot(btn) {
+    document.querySelectorAll('#breakfast-slots-grid .slot-chip').forEach(c => c.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    this.playSound('tap');
+    this.syncScheduledTimeValue();
+  }
+
+  syncScheduledTimeValue() {
+    const mode = this._checkoutScheduleMode || 'tomorrow';
+    const activeSlot = document.querySelector('#breakfast-slots-grid .slot-chip.active')?.dataset.slot || '09:00 a 10:30 hs';
+    const custTimeInput = document.getElementById('cust-time');
+    if (!custTimeInput) return;
+
+    let dayLabel = 'Hoy';
+    if (mode === 'tomorrow') {
+      const d = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      dayLabel = `Mañana (${dd}/${mm})`;
+    } else if (mode === 'custom') {
+      const dateVal = document.getElementById('checkout-schedule-date')?.value;
+      if (dateVal) {
+        const [y, m, d] = dateVal.split('-');
+        dayLabel = `${d}/${m}/${y}`;
+      } else {
+        dayLabel = 'Fecha a coordinar';
+      }
+    }
+
+    custTimeInput.value = `${dayLabel} · ${activeSlot}`;
+    custTimeInput.classList.remove('is-invalid');
+    this.updateCheckoutCoverageBanner();
+  }
+
+  updateCheckoutCoverageBanner() {
+    const banner = document.getElementById('checkout-coverage-banner');
+    if (!banner || !window.cartManager) return;
+
+    const businessesInCart = window.cartManager.getVendorsInCart()
+      .map(v => window.productManager.getBusinessById(v.id))
+      .filter(Boolean);
+
+    const closedStores = businessesInCart.filter(b => b.isOpen === false);
+    const fullTodayStores = businessesInCart.filter(b => b.dailySlotsRemaining === 0);
+    const scheduleMode = this._checkoutScheduleMode || 'asap';
+    const currentArgHour = this.getArgentinaCurrentHour();
+    const pastCutoffStores = scheduleMode === 'tomorrow'
+      ? businessesInCart.filter(b => Number.isInteger(b.orderCutoffHour) && currentArgHour >= b.orderCutoffHour)
+      : [];
+    const outOfRangeStores = window.cartManager.deliveryType === 'delivery'
+      ? businessesInCart.filter(b => {
+          const bLat = b.lat !== undefined ? b.lat : -34.42157;
+          const bLng = b.lng !== undefined ? b.lng : -58.73665;
+          const dist = calculateDistanceKm(this.userCoords.lat, this.userCoords.lng, bLat, bLng);
+          return dist > (b.deliveryRadiusKm || 5.0);
+        })
+      : [];
+
+    const alerts = [];
+    if (closedStores.length > 0) {
+      const names = closedStores.map(b => this.escapeHTML(b.name)).join(', ');
+      alerts.push(`
+        <div class="checkout-alert-item">
+          <div>
+            <strong>${names} está cerrado en este momento.</strong>
+            <span>Podés dejar tu desayuno programado para mañana o la fecha que prefieras.</span>
+          </div>
+          <button type="button" class="checkout-alert-btn" onclick="window.app.selectScheduleMode('tomorrow', document.getElementById('chip-time-tomorrow'))">Programar mañana</button>
+        </div>
+      `);
+    }
+    if (fullTodayStores.length > 0 && (scheduleMode === 'asap' || scheduleMode === 'today')) {
+      const names = fullTodayStores.map(b => this.escapeHTML(b.name)).join(', ');
+      alerts.push(`
+        <div class="checkout-alert-item">
+          <div>
+            <strong>${names} completó su cupo de producción de hoy.</strong>
+            <span>Podés reservar tu desayuno para mañana o elegir otra fecha disponible.</span>
+          </div>
+          <button type="button" class="checkout-alert-btn" onclick="window.app.selectScheduleMode('tomorrow', document.getElementById('chip-time-tomorrow'))">Reservar mañana</button>
+        </div>
+      `);
+    }
+    if (pastCutoffStores.length > 0) {
+      const detail = pastCutoffStores.map(b => `${this.escapeHTML(b.name)} (${String(b.orderCutoffHour).padStart(2, '0')}:00 hs)`).join(', ');
+      alerts.push(`
+        <div class="checkout-alert-item">
+          <div>
+            <strong>Pasó el horario de corte para mañana en ${detail}.</strong>
+            <span>Podés confirmar disponibilidad por WhatsApp o elegir otra fecha posterior.</span>
+          </div>
+          <button type="button" class="checkout-alert-btn" onclick="window.app.selectScheduleMode('custom', document.getElementById('chip-time-custom-date'))">Elegir otra fecha</button>
+        </div>
+      `);
+    }
+    if (outOfRangeStores.length > 0 && this.currentAddress) {
+      const names = outOfRangeStores.map(b => this.escapeHTML(b.name)).join(', ');
+      alerts.push(`
+        <div class="checkout-alert-item">
+          <div>
+            <strong>Tu ubicación actual (${this.escapeHTML(this.currentAddress)}) figura fuera del radio de envío de ${names}.</strong>
+            <span>Podés cambiar la dirección abajo o pasar a Retiro en local sin cargo.</span>
+          </div>
+          <button type="button" class="checkout-alert-btn" onclick="window.app.switchDeliveryType('pickup')">Pasar a retiro</button>
+        </div>
+      `);
+    }
+
+    if (!alerts.length) {
+      banner.style.display = 'none';
+      banner.innerHTML = '';
+      return;
+    }
+
+    banner.style.display = 'flex';
+    banner.innerHTML = alerts.join('');
+  }
+
   selectQuickTime(btn) {
     document.querySelectorAll('.time-chip').forEach(c => c.classList.remove('active'));
     btn.classList.add('active');
@@ -2727,6 +3508,21 @@ class GodMarketApp {
       }
       if (modalId === 'checkout-modal') {
         this.updateTransferPaymentOption();
+        // Configurar fecha mínima de hoy en el selector de fecha programada
+        const schedDateInput = document.getElementById('checkout-schedule-date');
+        if (schedDateInput) {
+          const todayIso = new Date().toISOString().slice(0, 10);
+          schedDateInput.min = todayIso;
+        }
+        // Si algún local del carrito está cerrado ahora, preseleccionar Mañana (desayuno)
+        const hasClosedStore = window.cartManager.getVendorsInCart().some(v => {
+          const b = window.productManager.getBusinessById(v.id);
+          return b && b.isOpen === false;
+        });
+        if (hasClosedStore) {
+          this.selectScheduleMode('tomorrow', document.getElementById('chip-time-tomorrow'));
+        }
+        this.updateCheckoutCoverageBanner();
         // Pre-cargar datos del cliente guardados en el teléfono
         try {
           const nameInput = document.getElementById('cust-name');
