@@ -290,7 +290,7 @@ class CartManager {
   getVendorsInCart() {
     const map = new Map();
     this.items.forEach(item => {
-      const bId = item.product.businessId || 'atelier-cafe-palermo';
+      const bId = item.product.businessId || '__unknown__';
       if (!map.has(bId)) {
         map.set(bId, {
           id: bId,

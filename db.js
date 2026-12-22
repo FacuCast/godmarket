@@ -262,148 +262,82 @@ async function initSql() {
       await sqlPool.query(statement);
     }
 
-    // Sincronizar datos: cargar desde PostgreSQL o sembrar si está vacía
+    // Sincronizar datos: PostgreSQL/Supabase es siempre la única fuente de verdad (nunca sembrar JSON demo)
     const [dbSellers] = await sqlPool.query('SELECT * FROM sellers');
-    if (dbSellers.length > 0) {
-      sellersCache = dbSellers.map(r => r.data_json ? JSON.parse(r.data_json) : {
-        id: r.id, googleId: r.google_id, email: r.email, name: r.name, picture: r.picture,
-        hasCompletedProfile: !!r.has_completed_profile, businessId: r.business_id,
-        createdAt: r.created_at, updatedAt: r.updated_at
-      });
-      writeJsonFile('sellers.json', sellersCache);
-    } else if (sellersCache.length > 0) {
-      for (const s of sellersCache) {
-        await sqlPool.query(
-          `INSERT INTO sellers (id, google_id, email, name, picture, has_completed_profile, business_id, created_at, updated_at, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET data_json = EXCLUDED.data_json`,
-          [s.id, s.googleId || null, s.email || null, s.name || '', s.picture || '', Boolean(s.hasCompletedProfile), s.businessId || null, s.createdAt || null, s.updatedAt || null, JSON.stringify(s)]
-        );
-      }
-    }
+    sellersCache = dbSellers.map(r => r.data_json ? JSON.parse(r.data_json) : {
+      id: r.id, googleId: r.google_id, email: r.email, name: r.name, picture: r.picture,
+      hasCompletedProfile: !!r.has_completed_profile, businessId: r.business_id,
+      createdAt: r.created_at, updatedAt: r.updated_at
+    });
+    writeJsonFile('sellers.json', sellersCache);
 
     const [dbBusinesses] = await sqlPool.query('SELECT * FROM businesses');
-    if (dbBusinesses.length > 0) {
-      businessesCache = dbBusinesses.map(r => r.data_json ? JSON.parse(r.data_json) : {
-        id: r.id, name: r.name, category: r.category, address: r.address,
-        rating: Number(r.rating) || 5.0, reviews: r.reviews || 1, phone: r.phone,
-        whatsapp: r.whatsapp, instagram: r.instagram, coverImage: r.cover_image,
-        logo: r.logo, isOpen: !!r.is_open, verified: !!r.verified, sellerId: r.seller_id,
-        createdAt: r.created_at
-      });
-      writeJsonFile('businesses.json', businessesCache);
-    } else if (businessesCache.length > 0) {
-      for (const b of businessesCache) {
-        await sqlPool.query(
-          `INSERT INTO businesses (id, name, category, address, rating, reviews, phone, whatsapp, instagram, cover_image, logo, is_open, verified, seller_id, created_at, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET data_json = EXCLUDED.data_json`,
-          [b.id, b.name || '', b.category || '', b.address || '', b.rating || 5.0, b.reviews || 1, b.phone || '', b.whatsapp || '', b.instagram || '', b.coverImage || '', b.logo || '', Boolean(b.isOpen), Boolean(b.verified), b.sellerId || null, b.createdAt || null, JSON.stringify(b)]
-        );
-      }
-    }
+    businessesCache = dbBusinesses.map(r => r.data_json ? JSON.parse(r.data_json) : {
+      id: r.id, name: r.name, category: r.category, address: r.address,
+      rating: Number(r.rating) || 0, reviews: r.reviews || 0, phone: r.phone,
+      whatsapp: r.whatsapp, instagram: r.instagram, coverImage: r.cover_image,
+      logo: r.logo, isOpen: !!r.is_open, verified: !!r.verified, sellerId: r.seller_id,
+      createdAt: r.created_at
+    });
+    writeJsonFile('businesses.json', businessesCache);
 
     const [dbProducts] = await sqlPool.query('SELECT * FROM products');
-    if (dbProducts.length > 0) {
-      productsCache = dbProducts.map(r => r.data_json ? JSON.parse(r.data_json) : {
-        id: r.id, name: r.name, description: r.description, price: Number(r.price),
-        originalPrice: r.original_price ? Number(r.original_price) : null, category: r.category,
-        image: r.image, businessId: r.business_id, rating: Number(r.rating) || 5.0,
-        reviews: r.reviews || 1, featured: !!r.featured, isAvailable: !!r.is_available,
-        createdAt: r.created_at, updatedAt: r.updated_at
-      });
-      writeJsonFile('products.json', productsCache);
-    } else if (productsCache.length > 0) {
-      for (const p of productsCache) {
-        await sqlPool.query(
-          `INSERT INTO products (id, name, description, price, original_price, category, image, business_id, rating, reviews, featured, is_available, created_at, updated_at, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET data_json = EXCLUDED.data_json`,
-          [p.id, p.name || '', p.description || '', p.price || 0, p.originalPrice || null, p.category || '', p.image || '', p.businessId || null, p.rating || 5.0, p.reviews || 1, Boolean(p.featured), p.isAvailable !== false, p.createdAt || null, p.updatedAt || null, JSON.stringify(p)]
-        );
-      }
-    }
+    productsCache = dbProducts.map(r => r.data_json ? JSON.parse(r.data_json) : {
+      id: r.id, name: r.name, description: r.description, price: Number(r.price),
+      originalPrice: r.original_price ? Number(r.original_price) : null, category: r.category,
+      image: r.image, businessId: r.business_id, rating: Number(r.rating) || 0,
+      reviews: r.reviews || 0, featured: !!r.featured, isAvailable: !!r.is_available,
+      createdAt: r.created_at, updatedAt: r.updated_at
+    });
+    writeJsonFile('products.json', productsCache);
 
     const [dbOrders] = await sqlPool.query('SELECT * FROM orders');
-    if (dbOrders.length > 0) {
-      ordersCache = dbOrders.map(r => {
-        if (r.data_json) {
-          try {
-            const fullOrder = JSON.parse(r.data_json);
-            if (fullOrder && typeof fullOrder === 'object' && !Array.isArray(fullOrder)) {
-              return { ...fullOrder, id: r.id, status: r.status, updatedAt: r.updated_at || fullOrder.updatedAt };
-            }
-          } catch (e) {
-            console.warn(`No se pudo leer la orden ${r.id} desde data_json:`, e.message);
+    ordersCache = dbOrders.map(r => {
+      if (r.data_json) {
+        try {
+          const fullOrder = JSON.parse(r.data_json);
+          if (fullOrder && typeof fullOrder === 'object' && !Array.isArray(fullOrder)) {
+            return { ...fullOrder, id: r.id, status: r.status, updatedAt: r.updated_at || fullOrder.updatedAt };
           }
+        } catch (e) {
+          console.warn(`No se pudo leer la orden ${r.id} desde data_json:`, e.message);
         }
-        let items = [];
-        try { if (r.items_json) items = JSON.parse(r.items_json); } catch (e) {}
-        return {
-          id: r.id, customerName: r.customer_name, customerPhone: r.customer_phone,
-          customerAddress: r.customer_address, paymentMethod: r.payment_method,
-          deliveryType: r.delivery_type, total: Number(r.total) || 0, status: r.status,
-          businessId: r.business_id, createdAt: r.created_at, updatedAt: r.updated_at,
-          items
-        };
-      });
-      writeJsonFile('orders.json', ordersCache);
-    } else if (ordersCache.length > 0) {
-      for (const o of ordersCache) {
-        await sqlPool.query(
-          `INSERT INTO orders (id, customer_name, customer_phone, customer_address, payment_method, delivery_type, total, status, business_id, created_at, updated_at, items_json, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, items_json = EXCLUDED.items_json, data_json = EXCLUDED.data_json`,
-          [o.id, o.customerName || '', o.customerPhone || '', o.customerAddress || '', o.paymentMethod || '', o.deliveryType || '', o.total || 0, o.status || 'pendiente', o.businessId || null, o.createdAt || null, o.updatedAt || null, JSON.stringify(o.items || []), JSON.stringify(o)]
-        );
       }
-    }
+      let items = [];
+      try { if (r.items_json) items = JSON.parse(r.items_json); } catch (e) {}
+      return {
+        id: r.id, customerName: r.customer_name, customerPhone: r.customer_phone,
+        customerAddress: r.customer_address, paymentMethod: r.payment_method,
+        deliveryType: r.delivery_type, total: Number(r.total) || 0, status: r.status,
+        businessId: r.business_id, createdAt: r.created_at, updatedAt: r.updated_at,
+        items
+      };
+    });
+    writeJsonFile('orders.json', ordersCache);
 
     const [dbDisputes] = await sqlPool.query('SELECT data_json FROM disputes');
-    if (dbDisputes.length > 0) {
-      disputesCache = dbDisputes.flatMap(row => {
-        try {
-          const dispute = JSON.parse(row.data_json);
-          return dispute && typeof dispute === 'object' && !Array.isArray(dispute) ? [dispute] : [];
-        } catch (error) {
-          console.warn('No se pudo leer una disputa desde PostgreSQL:', error.message);
-          return [];
-        }
-      });
-      writeJsonFile('disputes.json', disputesCache);
-    } else if (disputesCache.length > 0) {
-      for (const dispute of disputesCache) {
-        await sqlPool.query(
-          `INSERT INTO disputes (id, order_id, business_id, status, data_json)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT (order_id) DO UPDATE SET status = EXCLUDED.status, data_json = EXCLUDED.data_json`,
-          [dispute.id, dispute.orderId, dispute.businessId || null, dispute.status || '', JSON.stringify(dispute)]
-        );
+    disputesCache = dbDisputes.flatMap(row => {
+      try {
+        const dispute = JSON.parse(row.data_json);
+        return dispute && typeof dispute === 'object' && !Array.isArray(dispute) ? [dispute] : [];
+      } catch (error) {
+        console.warn('No se pudo leer una disputa desde PostgreSQL:', error.message);
+        return [];
       }
-    }
+    });
+    writeJsonFile('disputes.json', disputesCache);
 
     const [dbReviews] = await sqlPool.query('SELECT data_json FROM reviews');
-    if (dbReviews.length > 0) {
-      reviewsCache = dbReviews.flatMap(row => {
-        try {
-          const review = JSON.parse(row.data_json);
-          return review && typeof review === 'object' && !Array.isArray(review) ? [review] : [];
-        } catch (error) {
-          console.warn('No se pudo leer una reseña desde PostgreSQL:', error.message);
-          return [];
-        }
-      });
-      writeJsonFile('reviews.json', reviewsCache);
-    } else if (reviewsCache.length > 0) {
-      for (const review of reviewsCache) {
-        await sqlPool.query(
-          `INSERT INTO reviews (id, order_id, business_id, rating, created_at, data_json)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (order_id) DO UPDATE SET rating = EXCLUDED.rating, data_json = EXCLUDED.data_json`,
-          [review.id, review.orderId, review.businessId, review.rating, review.createdAt || null, JSON.stringify(review)]
-        );
+    reviewsCache = dbReviews.flatMap(row => {
+      try {
+        const review = JSON.parse(row.data_json);
+        return review && typeof review === 'object' && !Array.isArray(review) ? [review] : [];
+      } catch (error) {
+        console.warn('No se pudo leer una reseña desde PostgreSQL:', error.message);
+        return [];
       }
-    }
+    });
+    writeJsonFile('reviews.json', reviewsCache);
 
     const [dbPromoSettings] = await sqlPool.query(
       'SELECT data_json FROM app_settings WHERE setting_key = ?',

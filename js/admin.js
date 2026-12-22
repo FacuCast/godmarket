@@ -258,7 +258,7 @@ class AdminManager {
     const descInput = document.getElementById('prod-desc');
 
     const firstBiz = window.productManager?.getAllBusinesses()[0];
-    const businessVal = businessSelect ? businessSelect.value : (firstBiz?.id || 'atelier-cafe-palermo');
+    const businessVal = businessSelect ? businessSelect.value : (firstBiz?.id || '');
     const name = nameInput ? nameInput.value.trim() : '';
     const price = priceInput ? parseFloat(priceInput.value) : 0;
     const description = descInput ? descInput.value.trim() : '';
@@ -283,7 +283,7 @@ class AdminManager {
 
     // Determinar negocio
     let targetBusinessId = businessVal;
-    let targetBusinessName = firstBiz ? firstBiz.name : "Atelier Café";
+    let targetBusinessName = firstBiz ? firstBiz.name : 'Comercio Asociado';
     let targetBusinessNeighborhood = "Garín";
     let targetBusinessAvatar = "store";
 
