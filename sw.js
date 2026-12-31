@@ -1,5 +1,5 @@
-// Service Worker para GOD MARKET PWA (v36 - Dynamic SEO Sitemap & Local SSR Pages)
-const CACHE_NAME = 'godmarket-v36';
+// Service Worker para GOD MARKET PWA (v37 - Argentine Seasonal & New Year Decorations)
+const CACHE_NAME = 'godmarket-v37';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

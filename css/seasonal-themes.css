@@ -1,7 +1,7 @@
 /* ============================================================================
-   GOD MARKET — ADORNOS EDITORIALES PARA FECHAS FESTIVAS
+   GOD MARKET — ADORNOS EDITORIALES PARA FECHAS FESTIVAS DE ARGENTINA
    Preserva el 100% de la identidad visual (verde pino #0E1B16, oro champán
-   #C8A96A y tipografías oficiales). Solo agrega adornos sutiles de cada fecha.
+   #C8A96A y tipografías oficiales). Suma adornos elegantes por fecha.
    ============================================================================ */
 
 /* Garantizar que las fechas festivas NUNCA alteren la paleta base ni las fuentes */
@@ -10,18 +10,72 @@ html[data-season] .hero-banner-god {
   overflow: hidden;
 }
 
-/* ── 1. Adorno colgante superior derecho del Hero (Arbolito / Guirnalda / Motivo) ── */
+html[data-season] .hero-banner-god > :not(.gm-season-hero-ornament):not(.gm-season-particles) {
+  position: relative;
+  z-index: 3;
+}
+
+/* Filete superior sutil de temporada en el header y borde festivo en el Hero */
+html[data-season] .app-header {
+  position: sticky;
+}
+
+html[data-season] .app-header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 5;
+  background: linear-gradient(90deg, transparent 0%, rgba(200, 169, 106, 0.78) 25%, rgba(255, 243, 204, 0.92) 50%, rgba(200, 169, 106, 0.78) 75%, transparent 100%);
+}
+
+html[data-season-accent="patriotic"] .app-header::before {
+  background: linear-gradient(90deg, #75B7DD 0%, #75B7DD 34%, #F4EFE6 50%, #75B7DD 66%, #75B7DD 100%);
+  opacity: 0.85;
+}
+
+html[data-season-accent="rose-gold"] .app-header::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(228, 177, 186, 0.75) 30%, rgba(242, 215, 148, 0.88) 50%, rgba(228, 177, 186, 0.75) 70%, transparent 100%);
+}
+
+html[data-season-accent="botanical"] .app-header::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(104, 185, 142, 0.72) 30%, rgba(232, 202, 130, 0.85) 55%, rgba(104, 185, 142, 0.72) 80%, transparent 100%);
+}
+
+html[data-season-accent="civic-solemn"] .app-header::before {
+  background: linear-gradient(90deg, transparent 0%, rgba(244, 239, 230, 0.45) 50%, transparent 100%);
+}
+
+/* Halo cálido discreto en Fin de Año / Navidad sobre el Hero */
+html[data-season="new-year"] .hero-banner-god,
+html[data-season="christmas"] .hero-banner-god {
+  border-color: rgba(232, 202, 130, 0.34) !important;
+}
+
+html[data-season="new-year"] .hero-banner-god::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 86% 18%, rgba(245, 223, 158, 0.14) 0%, rgba(200, 169, 106, 0.04) 34%, transparent 62%);
+  z-index: 1;
+}
+
+/* ── 1. Adorno colgante superior derecho del Hero (Fin de Año / Arbolito / Escarapela / etc.) ── */
 .gm-season-hero-ornament {
   position: absolute;
   top: -2px;
   right: 12px;
   z-index: 2;
-  width: 248px;
+  width: 264px;
   max-width: 58%;
   height: auto;
   pointer-events: none;
   user-select: none;
-  opacity: 0.94;
+  opacity: 0.95;
   filter: drop-shadow(0 6px 14px rgba(4, 12, 9, 0.45));
 }
 
@@ -32,6 +86,104 @@ html[data-season] .hero-banner-god {
   overflow: visible;
 }
 
+/* ── 1b. Partículas sutiles flotantes dentro del Hero (chispas doradas / nieve / pétalos) ── */
+.gm-season-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gm-season-particle {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.gm-p-sparkles-gold {
+  background: radial-gradient(circle, #FFF8DE 0%, #E8C778 58%, transparent 100%);
+  box-shadow: 0 0 8px rgba(245, 223, 158, 0.65);
+}
+
+.gm-p-snow-gold {
+  background: radial-gradient(circle, #FFFBF0 0%, rgba(244, 239, 230, 0.72) 65%, transparent 100%);
+}
+
+.gm-p-sparkles-sky {
+  background: radial-gradient(circle, #F4EFE6 0%, #75B7DD 65%, transparent 100%);
+}
+
+.gm-p-petals-rose {
+  border-radius: 65% 35% 65% 35%;
+  background: linear-gradient(135deg, #F0C2CA 0%, #D68492 100%);
+}
+
+.gm-p-petals-gold {
+  border-radius: 65% 35% 65% 35%;
+  background: linear-gradient(135deg, #F4DC9A 0%, #8AD0AA 100%);
+}
+
+.gm-p-confetti-soft.gm-p-v0 { background: #E5C77E; border-radius: 2px; }
+.gm-p-confetti-soft.gm-p-v1 { background: #68B98E; border-radius: 2px; }
+.gm-p-confetti-soft.gm-p-v2 { background: #E4B1BA; border-radius: 2px; }
+
+/* ── 1c. Cinta editorial de saludo de la fecha dentro del Hero ── */
+.gm-season-greeting-bar {
+  position: relative;
+  z-index: 3;
+  margin-top: 16px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: rgba(14, 27, 22, 0.74);
+  border: 1px solid rgba(200, 169, 106, 0.34);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.gm-season-greeting-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.gm-season-greeting-icon svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.gm-season-greeting-text {
+  flex: 1 1 200px;
+  font-size: 0.79rem;
+  color: var(--cream);
+  line-height: 1.4;
+}
+
+.gm-season-greeting-cta {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 169, 106, 0.55);
+  background: rgba(200, 169, 106, 0.16);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.gm-season-greeting-cta:hover {
+  background: var(--primary);
+  color: var(--green-deep);
+}
+
 /* ── 2. Sello festivo discreto en el eyebrow del Hero (misma tipografía oficial) ── */
 .gm-season-pill {
   display: inline-flex;
@@ -40,12 +192,12 @@ html[data-season] .hero-banner-god {
   margin-left: 8px;
   padding: 2px 9px;
   border-radius: 9999px;
-  border: 1px solid rgba(200, 169, 106, 0.34);
-  background: rgba(14, 27, 22, 0.68);
+  border: 1px solid rgba(200, 169, 106, 0.38);
+  background: rgba(14, 27, 22, 0.72);
   color: var(--primary);
   font-family: inherit;
   font-size: 0.68rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   line-height: 1.3;
@@ -65,10 +217,10 @@ html[data-season] .hero-banner-god {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 12px;
   color: var(--primary);
-  opacity: 0.88;
+  opacity: 0.9;
   pointer-events: none;
   user-select: none;
 }
@@ -76,16 +228,24 @@ html[data-season] .hero-banner-god {
 .gm-season-footer-ornament::before,
 .gm-season-footer-ornament::after {
   content: "";
-  width: 34px;
+  width: 28px;
   height: 1px;
   background: linear-gradient(90deg, transparent, rgba(200, 169, 106, 0.42), transparent);
 }
 
 .gm-season-footer-ornament svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   display: block;
   flex-shrink: 0;
+}
+
+.gm-season-footer-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary);
 }
 
 @media (min-width: 1024px) {
@@ -169,10 +329,10 @@ html[data-season] .hero-banner-god {
 /* ── 6. Responsividad móvil: adornos limpios que nunca tapan texto ni desbordan ── */
 @media (max-width: 640px) {
   .gm-season-hero-ornament {
-    width: 146px;
+    width: 154px;
     right: 4px;
     top: -2px;
-    opacity: 0.85;
+    opacity: 0.88;
   }
 
   .hero-eyebrow {
@@ -180,7 +340,7 @@ html[data-season] .hero-banner-god {
     align-items: center;
     row-gap: 6px;
     column-gap: 7px;
-    max-width: calc(100% - 108px);
+    max-width: calc(100% - 112px);
   }
 
   .hero-eyebrow > span:not(.hero-eyebrow-dot):not(.gm-season-pill) {
@@ -193,11 +353,20 @@ html[data-season] .hero-banner-god {
     font-size: 0.63rem;
     padding: 2px 8px;
   }
+
+  .gm-season-greeting-bar {
+    padding: 8px 11px;
+    gap: 8px;
+  }
+
+  .gm-season-greeting-text {
+    font-size: 0.75rem;
+  }
 }
 
 @media (max-width: 360px) {
   .gm-season-hero-ornament {
-    width: 122px;
+    width: 126px;
     right: 2px;
     opacity: 0.78;
   }
@@ -221,6 +390,18 @@ html[data-season] .hero-banner-god {
     animation: gmOrnamentTwinkle 4.2s ease-in-out infinite;
   }
 
+  .gm-ny-burst {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: gmNyBurstPulse 4.6s ease-in-out infinite;
+  }
+
+  .gm-season-particle {
+    animation-name: gmSeasonFloat;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
   @keyframes gmOrnamentSwayA {
     0%, 100% { transform: rotate(-1.6deg); }
     50% { transform: rotate(1.8deg); }
@@ -234,5 +415,15 @@ html[data-season] .hero-banner-god {
   @keyframes gmOrnamentTwinkle {
     0%, 100% { opacity: 0.62; }
     50% { opacity: 1; }
+  }
+
+  @keyframes gmNyBurstPulse {
+    0%, 100% { opacity: 0.72; transform: scale(0.95); }
+    50% { opacity: 1; transform: scale(1.04); }
+  }
+
+  @keyframes gmSeasonFloat {
+    0%, 100% { transform: translateY(0) scale(0.85); opacity: 0.25; }
+    50% { transform: translateY(-10px) scale(1.15); opacity: 0.8; }
   }
 }

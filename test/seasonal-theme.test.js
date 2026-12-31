@@ -78,4 +78,18 @@ test('keeps GOD MARKET brand identity color and defines ornament metadata on fes
   const july9 = getSeasonalTheme(buenosAiresDate('2026-07-09'));
   assert.equal(july9.ornamentGroup, 'patriotic');
   assert.equal(july9.themeColor, '#0E1B16');
+
+  const dec30 = getSeasonalTheme(buenosAiresDate('2026-12-30'));
+  assert.equal(dec30.id, 'new-year');
+  assert.ok(dec30.label.includes('Fin de Año'));
+  assert.ok(dec30.bannerText.includes('2027'));
+
+  const jan1 = getSeasonalTheme(buenosAiresDate('2027-01-01'));
+  assert.equal(jan1.id, 'new-year');
+  assert.ok(jan1.label.includes('2027'));
+
+  // Ventana previa comercial para fechas clave de desayunos en Argentina (sin romper fechas cívicas)
+  assert.equal(getSeasonalTheme(buenosAiresDate('2026-02-12')).id, 'valentines');
+  assert.equal(getSeasonalTheme(buenosAiresDate('2026-10-15')).id, 'mothers-day');
+  assert.equal(getSeasonalTheme(buenosAiresDate('2026-07-18')).id, 'friendship-day');
 });
