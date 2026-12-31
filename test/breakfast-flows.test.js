@@ -485,6 +485,36 @@ test('seller and buyer breakfast flow APIs support store open/pause, product sto
   assert.equal(splitData.business.scheduleMode, 'split');
   assert.equal(splitData.business.scheduleSlots.length, 2);
   assert.equal(splitData.business.schedule, 'Lun a sáb · 08:00–10:00 y 15:00–19:00 hs');
+
+  // 9. SEO SSR: sitemap dinámico incluye landings + la tienda creada, /tienda/:id y /?tienda=:id renderizan OG y JSON-LD del local
+  const sitemapRes = await fetch(`${baseUrl}/sitemap.xml`);
+  assert.equal(sitemapRes.status, 200);
+  const sitemapXml = await sitemapRes.text();
+  assert.match(sitemapXml, /\/desayunos-a-domicilio-garin<\/loc>/);
+  assert.match(sitemapXml, /\/desayunos-a-domicilio-escobar<\/loc>/);
+  assert.ok(sitemapXml.includes(`/tienda/${encodeURIComponent(createdBusinessId)}</loc>`));
+
+  const landingRes = await fetch(`${baseUrl}/desayunos-a-domicilio-garin`);
+  assert.equal(landingRes.status, 200);
+  const landingHtml = await landingRes.text();
+  assert.match(landingHtml, /Desayunos a domicilio y sorpresa en Garín/);
+  assert.match(landingHtml, /"@type":"FAQPage"/);
+
+  const storePageRes = await fetch(`${baseUrl}/tienda/${encodeURIComponent(createdBusinessId)}`);
+  assert.equal(storePageRes.status, 200);
+  const storePageHtml = await storePageRes.text();
+  assert.ok(storePageHtml.includes('Café Sol de Mañana'));
+  assert.match(storePageHtml, /"@type":"Bakery"/);
+  assert.match(storePageHtml, /"@type":"AggregateRating"/);
+
+  const missingStoreRes = await fetch(`${baseUrl}/tienda/local-inexistente-999`);
+  assert.equal(missingStoreRes.status, 404);
+
+  const sharedIndexRes = await fetch(`${baseUrl}/?tienda=${encodeURIComponent(createdBusinessId)}`);
+  assert.equal(sharedIndexRes.status, 200);
+  const sharedIndexHtml = await sharedIndexRes.text();
+  assert.ok(sharedIndexHtml.includes('<title>Café Sol de Mañana'));
+  assert.ok(sharedIndexHtml.includes(`/tienda/${encodeURIComponent(createdBusinessId)}`));
 });
 
 test('Horario cortado calcula apertura automática, pausa entre turnos y próxima apertura en hora AR', () => {

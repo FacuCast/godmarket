@@ -1,5 +1,5 @@
-// Service Worker para GOD MARKET PWA (v35 - Custom Cover Upload Tile)
-const CACHE_NAME = 'godmarket-v35';
+// Service Worker para GOD MARKET PWA (v36 - Dynamic SEO Sitemap & Local SSR Pages)
+const CACHE_NAME = 'godmarket-v36';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -33,8 +33,10 @@ self.addEventListener('fetch', (event) => {
             const responseToCache = response.clone();
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request, responseToCache);
-              cache.put('./index.html', responseToCache.clone());
-              cache.put('/', responseToCache.clone());
+              if (url.pathname === '/' || url.pathname === '/index.html') {
+                cache.put('./index.html', responseToCache.clone());
+                cache.put('/', responseToCache.clone());
+              }
             });
           }
           return response;

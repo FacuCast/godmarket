@@ -1194,3 +1194,83 @@
   border-color: var(--primary);
   opacity: 1;
 }
+
+/* Bloque SEO Local y Preguntas Frecuentes (Inicio) */
+.gm-seo-directory {
+  margin: 28px 16px 24px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--green-card);
+  border: 1px solid var(--green-border);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.gm-seo-heading {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--cream);
+  margin: 0 0 10px;
+}
+
+.gm-seo-links-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gm-seo-pill-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: rgba(244, 239, 230, 0.03);
+  color: var(--cream-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+}
+
+.gm-seo-pill-link:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: rgba(200, 169, 106, 0.08);
+}
+
+.gm-seo-pill-link.is-gold {
+  border-color: rgba(200, 169, 106, 0.42);
+  color: var(--primary);
+  background: rgba(200, 169, 106, 0.10);
+}
+
+.gm-seo-faq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.gm-seo-faq-item {
+  background: rgba(14, 27, 22, 0.55);
+  border: 1px solid rgba(244, 239, 230, 0.10);
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+
+.gm-seo-faq-item summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--cream);
+  line-height: 1.4;
+}
+
+.gm-seo-faq-item p {
+  margin: 8px 0 0;
+  font-size: 0.78rem;
+  color: var(--cream-muted);
+  line-height: 1.5;
+}

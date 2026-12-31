@@ -10,6 +10,7 @@ require('dotenv').config();
 const db = require('./db');
 const uploadHandler = require('./api/upload');
 const { registerMcpRoutes } = require('./mcp-server');
+const seo = require('./seo');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -1822,7 +1823,7 @@ app.use((req, res, next) => {
     /\.json$/i,     // Bloquea todos los .json excepto manifest.json
     /\.lock$/i,
     /\.(md|log|yml|yaml|bak|backup|config)$/i,
-    /(server|db|package|package-lock)\.js$/i
+    /(server|db|seo|mcp-server|package|package-lock)\.js$/i
   ];
 
   if (reqPath === '/manifest.json') {
@@ -1847,7 +1848,10 @@ app.use('/assets', express.static(path.join(__dirname, 'assets'), { dotfiles: 'i
 app.get('/manifest.json', (req, res) => res.sendFile(path.join(__dirname, 'manifest.json')));
 app.get(/^\/+robots\.txt$/, (req, res) => res.type('text/plain').sendFile(path.join(__dirname, 'robots.txt')));
 app.get('/llms.txt', (req, res) => res.type('text/plain').sendFile(path.join(__dirname, 'llms.txt')));
-app.get(/^\/+sitemap\.xml$/, (req, res) => res.type('application/xml').sendFile(path.join(__dirname, 'sitemap.xml')));
+app.get(/^\/+sitemap\.xml$/, (req, res) => {
+  res.set('Cache-Control', 'public, max-age=1800');
+  return res.type('application/xml; charset=utf-8').send(seo.buildDynamicSitemapXml(db));
+});
 app.get(/^\/+google6a93c74b42453c48\.html$/, (req, res) => res.sendFile(path.join(__dirname, 'google6a93c74b42453c48.html')));
 app.get('/sw.js', (req, res) => res.sendFile(path.join(__dirname, 'sw.js')));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'favicon.ico')));
@@ -1856,6 +1860,25 @@ app.get('/godmarket-qr.html', (req, res) => res.sendFile(path.join(__dirname, 'g
 app.get('/sobre-nosotros.html', (req, res) => res.sendFile(path.join(__dirname, 'sobre-nosotros.html')));
 app.get('/contacto.html', (req, res) => res.sendFile(path.join(__dirname, 'contacto.html')));
 app.get('/terminos.html', (req, res) => res.sendFile(path.join(__dirname, 'terminos.html')));
+
+// C2. Páginas SSR de SEO local y fichas indexables por comercio (/tienda/:id)
+seo.SEO_LANDING_PAGES.forEach(page => {
+  app.get(`/${page.slug}`, (req, res) => {
+    res.set('Cache-Control', 'public, max-age=900');
+    return res.type('text/html; charset=utf-8').send(seo.renderLandingPageHtml(page, db));
+  });
+});
+
+app.get('/tienda/:id', (req, res) => {
+  const businessId = String(req.params.id || '').trim();
+  const business = businessId ? db.getBusinessById(businessId) : null;
+  if (!business) {
+    return res.status(404).sendFile(path.join(__dirname, '404.html'));
+  }
+  res.set('Cache-Control', 'public, max-age=600');
+  return res.type('text/html; charset=utf-8').send(seo.renderStorePageHtml(business, db));
+});
+
 app.get(['/', '/index.html'], (req, res, next) => {
   res.vary('Accept');
   res.set('Link', [
@@ -1870,7 +1893,13 @@ app.get(['/', '/index.html'], (req, res, next) => {
       headers: { 'Content-Type': 'text/markdown; charset=utf-8' }
     });
   }
-  return res.sendFile(path.join(__dirname, 'index.html'));
+  try {
+    const rawHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+    const enhancedHtml = seo.enhanceIndexHtml(rawHtml, req.query, db);
+    return res.type('text/html; charset=utf-8').send(enhancedHtml);
+  } catch (err) {
+    return res.sendFile(path.join(__dirname, 'index.html'));
+  }
 });
 
 // D. Responder 404 cuando no coincide ninguna ruta pública

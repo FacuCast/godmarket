@@ -1,19 +1,23 @@
 # GOD MARKET
 
-> GOD MARKET es un marketplace de cafeterías de especialidad, pastelerías y desayunos sorpresa de Garín y alrededores, en Buenos Aires, Argentina. Los clientes pueden explorar comercios y productos, elegir envío o retiro y coordinar sus pedidos por WhatsApp. Los comercios pueden registrarse y publicar sus productos.
+> GOD MARKET es un marketplace de desayunos a domicilio, boxes sorpresa, cafeterías de especialidad y pastelerías artesanales de Garín, Belén de Escobar, Ingeniero Maschwitz, Benavídez y alrededores, en Buenos Aires, Argentina. Los clientes pueden personalizar infusiones, extras y tarjeta dedicatoria, programar fecha y franja horaria, y coordinar envío o retiro con cada local. Los comercios conservan el 100% de su precio de mostrador (0% comisión al local).
 
-## Páginas principales
+## Páginas principales y zonas
 
-- [Inicio y marketplace](https://somosgodmarket.com/): tienda y búsqueda de comercios y productos.
-- [Catálogo de productos](https://somosgodmarket.com/#products-section-container): productos disponibles publicados por los comercios.
-- [Comercios](https://somosgodmarket.com/#businesses-slider): cafeterías y pastelerías participantes.
-- [Portal de comercios](https://somosgodmarket.com/#vendedor): acceso, registro y gestión del catálogo para vendedores.
+- [Inicio y marketplace](https://somosgodmarket.com/): tienda y búsqueda de comercios, desayunos y pastelería.
+- [Desayunos a domicilio en Garín](https://somosgodmarket.com/desayunos-a-domicilio-garin): locales, boxes sorpresa y envíos en Garín.
+- [Desayunos a domicilio en Escobar](https://somosgodmarket.com/desayunos-a-domicilio-escobar): desayunos y cafeterías en Belén de Escobar y Partido de Escobar.
+- [Desayunos a domicilio en Ingeniero Maschwitz](https://somosgodmarket.com/desayunos-a-domicilio-maschwitz): propuestas artesanales para Maschwitz y Zona Norte.
+- [Desayunos a domicilio en Benavídez](https://somosgodmarket.com/desayunos-a-domicilio-benavidez): desayunos sorpresa y pastelería en Benavídez y alrededores.
+- [Desayunos sorpresa para cumpleaños](https://somosgodmarket.com/desayunos-sorpresa-cumpleanos): boxes de regalo con tarjeta dedicatoria y entrega programada.
+- [Vendé tus desayunos (0% comisión)](https://somosgodmarket.com/vender-desayunos): registro y beneficios para cafeterías, pastelerías y emprendedores.
 - [Sobre GOD MARKET](https://somosgodmarket.com/sobre-nosotros.html): información sobre la plataforma y su rol.
 - [Contacto](https://somosgodmarket.com/contacto.html): canal de atención por WhatsApp.
 - [Términos y condiciones](https://somosgodmarket.com/terminos.html): condiciones de uso y responsabilidades.
 
 ## Catálogo e integraciones
 
+- [Sitemap XML dinámico](https://somosgodmarket.com/sitemap.xml): índice actualizado de zonas y tiendas activas (`/tienda/:id`).
 - [API pública de comercios](https://somosgodmarket.com/api/businesses): listado de comercios publicados.
 - [API pública de productos](https://somosgodmarket.com/api/products): listado de productos disponibles.
 - [MCP Server Card](https://somosgodmarket.com/.well-known/mcp/server-card.json): identidad, transporte y capacidades MCP.
@@ -22,5 +26,5 @@
 ## Información
 
 - El idioma principal del sitio es español (Argentina).
-- Los precios se muestran en pesos argentinos.
+- Los precios se muestran en pesos argentinos (ARS).
 - La disponibilidad, el envío y el retiro dependen de cada comercio.
