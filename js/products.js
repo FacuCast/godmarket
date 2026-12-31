@@ -150,7 +150,7 @@ class ProductManager {
     }
 
     if (filter === 'open') {
-      return list.filter(b => b.isOpen !== false);
+      return list.filter(b => this.getBusinessOpenStatus(b).isOpenNow);
     }
     if (filter === 'promo') {
       return list.filter(b => this.isBusinessPromoActive(b));
@@ -175,6 +175,107 @@ class ProductManager {
 
   getBusinessById(id) {
     return this.businesses.find(b => b.id === id);
+  }
+
+  getBusinessOpenStatus(businessOrId, nowDate = new Date()) {
+    const biz = typeof businessOrId === 'string' ? this.getBusinessById(businessOrId) : businessOrId;
+    if (!biz || biz.isOpen === false) {
+      return {
+        isOpenNow: false,
+        scheduleStatus: 'manual_paused',
+        currentCloseLabel: null,
+        nextOpenLabel: null
+      };
+    }
+
+    const rawSlots = Array.isArray(biz.scheduleSlots) ? biz.scheduleSlots : [];
+    const timeRe = /^([01]\d|2[0-3]):([0-5]\d)$/;
+    const validSlots = rawSlots
+      .map(s => {
+        if (!s || typeof s !== 'object') return null;
+        const open = String(s.open || '').trim();
+        const close = String(s.close || '').trim();
+        const mo = timeRe.exec(open);
+        const mc = timeRe.exec(close);
+        if (!mo || !mc) return null;
+        const openMin = parseInt(mo[1], 10) * 60 + parseInt(mo[2], 10);
+        const closeMin = parseInt(mc[1], 10) * 60 + parseInt(mc[2], 10);
+        if (openMin >= closeMin) return null;
+        return { open, close, openMin, closeMin };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.openMin - b.openMin);
+
+    if (validSlots.length === 0) {
+      return {
+        isOpenNow: biz.isOpenNow !== undefined ? Boolean(biz.isOpenNow) : true,
+        scheduleStatus: biz.scheduleStatus || 'open',
+        currentCloseLabel: biz.currentCloseLabel || null,
+        nextOpenLabel: biz.nextOpenLabel || null
+      };
+    }
+
+    let dayIndex = nowDate.getDay();
+    let minutes = nowDate.getHours() * 60 + nowDate.getMinutes();
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Argentina/Buenos_Aires',
+        weekday: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23'
+      }).formatToParts(nowDate);
+      const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+      const wd = parts.find(p => p.type === 'weekday')?.value;
+      const hh = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
+      const mm = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
+      if (wd && dayMap[wd] !== undefined) dayIndex = dayMap[wd];
+      if (Number.isFinite(hh) && Number.isFinite(mm)) minutes = hh * 60 + mm;
+    } catch (_) {}
+
+    const normDays = String(biz.scheduleDays || '').trim().toLowerCase();
+    let activeDays = [0, 1, 2, 3, 4, 5, 6];
+    if (normDays === 'lun a sáb' || normDays === 'lun a sab') activeDays = [1, 2, 3, 4, 5, 6];
+    else if (normDays === 'lun a vie') activeDays = [1, 2, 3, 4, 5];
+    else if (normDays === 'mar a dom') activeDays = [0, 2, 3, 4, 5, 6];
+    else if (normDays === 'sáb y dom' || normDays === 'sab y dom') activeDays = [0, 6];
+
+    if (activeDays.includes(dayIndex)) {
+      const currentSlot = validSlots.find(s => minutes >= s.openMin && minutes < s.closeMin);
+      if (currentSlot) {
+        return {
+          isOpenNow: true,
+          scheduleStatus: 'open',
+          currentCloseLabel: currentSlot.close,
+          nextOpenLabel: null
+        };
+      }
+      const laterToday = validSlots.find(s => s.openMin > minutes);
+      if (laterToday) {
+        return {
+          isOpenNow: false,
+          scheduleStatus: minutes > validSlots[0].openMin ? 'between_shifts' : 'closed_hours',
+          currentCloseLabel: null,
+          nextOpenLabel: `hoy ${laterToday.open} hs`
+        };
+      }
+    }
+
+    const shortDays = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    for (let offset = 1; offset <= 7; offset++) {
+      const nextDay = (dayIndex + offset) % 7;
+      if (activeDays.includes(nextDay)) {
+        const prefix = offset === 1 ? 'mañana' : shortDays[nextDay];
+        return {
+          isOpenNow: false,
+          scheduleStatus: 'closed_hours',
+          currentCloseLabel: null,
+          nextOpenLabel: `${prefix} ${validSlots[0].open} hs`
+        };
+      }
+    }
+
+    return { isOpenNow: false, scheduleStatus: 'closed_hours', currentCloseLabel: null, nextOpenLabel: null };
   }
 
   getBusinessPromoState(businessOrId) {

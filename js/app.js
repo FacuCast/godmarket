@@ -1238,9 +1238,15 @@ class GodMarketApp {
     }
 
     container.innerHTML = businesses.map(b => {
-      const isOpen = b.isOpen !== false;
+      const openStatus = window.productManager.getBusinessOpenStatus
+        ? window.productManager.getBusinessOpenStatus(b)
+        : { isOpenNow: b.isOpen !== false, scheduleStatus: b.isOpen === false ? 'manual_paused' : 'open', nextOpenLabel: null, currentCloseLabel: null };
+      const isOpen = openStatus.isOpenNow;
+      const closedBadgeText = openStatus.nextOpenLabel
+        ? `Abre ${this.escapeHTML(openStatus.nextOpenLabel)} · Programá`
+        : 'Cerrado · Programá';
       const reachBadge = !isOpen
-        ? `<div class="cafeteria-reach-overlay is-closed">${this.icon('calendar', 12)}<span>Cerrado · Programá</span></div>`
+        ? `<div class="cafeteria-reach-overlay is-closed">${this.icon('clock', 12)}<span>${closedBadgeText}</span></div>`
         : (b.inDeliveryRange
           ? `<div class="cafeteria-reach-overlay in-range">${this.icon('delivery', 12)}<span>En tu zona</span></div>`
           : `<div class="cafeteria-reach-overlay out-range">${this.icon('store', 12)}<span>Solo retiro</span></div>`);
@@ -1260,11 +1266,17 @@ class GodMarketApp {
           : (b.dailySlotsRemaining <= 4 ? `<span style="color: var(--primary); font-weight: 600;">Quedan ${b.dailySlotsRemaining} cupos hoy</span>` : ''))
         : '';
 
+      const coversCount = Array.isArray(b.covers) && b.covers.length > 1 ? b.covers.length : 0;
+      const galleryPillHtml = coversCount > 1
+        ? `<div class="cafeteria-gallery-count">${this.icon('camera', 11)}<span>${coversCount} fotos</span></div>`
+        : '';
+
       return `
         <div class="cafeteria-god-card ${isOpen ? '' : 'is-store-closed'}" role="button" tabindex="0" aria-label="Ver menú de ${this.escapeHTML(b.name)}" onclick="window.app.setBusiness('${b.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" title="Ver menú de ${this.escapeHTML(b.name)}">
           <div class="cafeteria-card-img-wrap" style="position: relative;">
             <img class="cafeteria-card-img" src="${this.escapeHTML(this.safeImageUrl(b.cover, 'assets/images/lumiere_cafe.webp'))}" alt="${this.escapeHTML(b.name)}" loading="lazy">
             ${promoBadgeHtml}
+            ${galleryPillHtml}
             ${reachBadge}
           </div>
           <div class="cafeteria-card-body">
@@ -1404,10 +1416,43 @@ class GodMarketApp {
       ? `Hola ${business.name}, los contacto desde GOD MARKET por sus propuestas.`
       : `Hola GOD MARKET, necesito ayuda para contactar a ${business.name}.`;
 
+    const coversList = Array.isArray(business.covers) && business.covers.length > 0
+      ? business.covers.map(u => this.safeImageUrl(u, 'assets/images/lumiere_cafe.webp'))
+      : [this.safeImageUrl(business.cover, 'https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=800&q=80')];
+    this._spotlightCovers = coversList;
+    this._spotlightCoverIndex = 0;
+
+    const coverGalleryMarkup = coversList.length > 1 ? `
+      <div class="store-cover-carousel-wrap">
+        <img id="store-spotlight-cover-img" class="store-profile-cover" src="${this.escapeHTML(coversList[0])}" alt="${this.escapeHTML(business.name)}">
+        <button type="button" class="store-cover-nav prev" onclick="window.app.stepSpotlightCover(-1)" aria-label="Foto anterior">${this.icon('arrow-left', 16)}</button>
+        <button type="button" class="store-cover-nav next" onclick="window.app.stepSpotlightCover(1)" aria-label="Siguiente foto">${this.icon('arrow-right', 16)}</button>
+        <div class="store-cover-counter" id="store-cover-counter">1 / ${coversList.length}</div>
+        <div class="store-cover-thumbs" id="store-cover-thumbs">
+          ${coversList.map((src, idx) => `
+            <button type="button" class="store-cover-thumb ${idx === 0 ? 'active' : ''}" onclick="window.app.setSpotlightCover(${idx})" aria-label="Ver foto ${idx + 1}">
+              <img src="${this.escapeHTML(src)}" alt="Vista ${idx + 1}">
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    ` : `
+      <img class="store-profile-cover" src="${this.escapeHTML(coversList[0])}" alt="${this.escapeHTML(business.name)}">
+    `;
+
+    const openStatus = window.productManager.getBusinessOpenStatus
+      ? window.productManager.getBusinessOpenStatus(business)
+      : { isOpenNow: business.isOpen !== false, scheduleStatus: business.isOpen === false ? 'manual_paused' : 'open', nextOpenLabel: null, currentCloseLabel: null };
+    const spotlightOpenBadgeHtml = openStatus.isOpenNow
+      ? `<span class="coverage-badge in-range">${this.icon('check-circle', 13)} Abierto ahora${openStatus.currentCloseLabel ? ` · hasta ${this.escapeHTML(openStatus.currentCloseLabel)} hs` : ''}</span>`
+      : (openStatus.scheduleStatus === 'between_shifts' && openStatus.nextOpenLabel
+        ? `<span class="coverage-badge out-range">${this.icon('clock', 13)} Entre turnos · Vuelve a abrir ${this.escapeHTML(openStatus.nextOpenLabel)} (podés programar)</span>`
+        : `<span class="coverage-badge out-range">${this.icon('calendar', 13)} Cerrado ahora${openStatus.nextOpenLabel ? ` · Abre ${this.escapeHTML(openStatus.nextOpenLabel)}` : ''} · Podés programar</span>`);
+
     container.style.display = 'block';
     container.innerHTML = `
       <div class="store-profile-hero animate-fade">
-        <img class="store-profile-cover" src="${this.escapeHTML(this.safeImageUrl(business.cover, 'https://images.unsplash.com/photo-1517433670267-08bbd4be890f?auto=format&fit=crop&w=800&q=80'))}" alt="${this.escapeHTML(business.name)}">
+        ${coverGalleryMarkup}
         <div class="store-profile-content">
           <div class="store-profile-avatar-wrap">${this.avatarIcon(business.avatar, 24)}</div>
           
@@ -1448,9 +1493,7 @@ class GodMarketApp {
               ${Number(business.reviews || 0) > 0 && Number(business.rating || 0) > 0
                 ? `<span class="coverage-badge in-range" style="border-color: rgba(200,169,106,0.45); color: var(--primary); background: rgba(200,169,106,0.12);">${this.icon('star-filled', 13)} ${Number(business.rating).toFixed(1)} (${business.reviews} ${business.reviews === 1 ? 'reseña' : 'reseñas'})</span>`
                 : ''}
-              ${business.isOpen === false
-                ? `<span class="coverage-badge out-range">${this.icon('calendar', 13)} Cerrado ahora · Podés programar tu desayuno</span>`
-                : `<span class="coverage-badge in-range">${this.icon('check-circle', 13)} Abierto recibiendo pedidos</span>`}
+              ${spotlightOpenBadgeHtml}
               ${business.dailySlotsRemaining !== null && business.dailySlotsRemaining !== undefined
                 ? (business.dailySlotsRemaining === 0
                   ? `<span class="coverage-badge out-range">${this.icon('calendar', 13)} Cupo de hoy completo · Programá para mañana</span>`
@@ -1482,6 +1525,27 @@ class GodMarketApp {
       </div>
     `;
     this.loadBusinessReviews(business.id);
+  }
+
+  stepSpotlightCover(delta) {
+    if (!Array.isArray(this._spotlightCovers) || this._spotlightCovers.length <= 1) return;
+    const len = this._spotlightCovers.length;
+    const nextIdx = ((this._spotlightCoverIndex || 0) + delta + len) % len;
+    this.setSpotlightCover(nextIdx);
+  }
+
+  setSpotlightCover(index) {
+    if (!Array.isArray(this._spotlightCovers) || !this._spotlightCovers.length) return;
+    const safeIdx = Math.max(0, Math.min(this._spotlightCovers.length - 1, Number(index) || 0));
+    this._spotlightCoverIndex = safeIdx;
+    const img = document.getElementById('store-spotlight-cover-img');
+    if (img) img.src = this._spotlightCovers[safeIdx];
+    const counter = document.getElementById('store-cover-counter');
+    if (counter) counter.textContent = `${safeIdx + 1} / ${this._spotlightCovers.length}`;
+    document.querySelectorAll('#store-cover-thumbs .store-cover-thumb').forEach((btn, i) => {
+      btn.classList.toggle('active', i === safeIdx);
+    });
+    this.playSound('tap');
   }
 
   async loadBusinessReviews(businessId) {
@@ -2288,6 +2352,15 @@ class GodMarketApp {
       container.innerHTML = '';
       return;
     }
+
+    const openStatus = window.productManager.getBusinessOpenStatus
+      ? window.productManager.getBusinessOpenStatus(business)
+      : { isOpenNow: business.isOpen !== false, scheduleStatus: business.isOpen === false ? 'manual_paused' : 'open', nextOpenLabel: null, currentCloseLabel: null };
+    const spotlightOpenBadgeHtml = openStatus.isOpenNow
+      ? `<span class="coverage-badge in-range">${this.icon('check-circle', 13)} Abierto ahora${openStatus.currentCloseLabel ? ` · hasta ${this.escapeHTML(openStatus.currentCloseLabel)} hs` : ''}</span>`
+      : (openStatus.scheduleStatus === 'between_shifts' && openStatus.nextOpenLabel
+        ? `<span class="coverage-badge out-range">${this.icon('clock', 13)} Entre turnos · Vuelve a abrir ${this.escapeHTML(openStatus.nextOpenLabel)} (podés programar)</span>`
+        : `<span class="coverage-badge out-range">${this.icon('calendar', 13)} Cerrado ahora${openStatus.nextOpenLabel ? ` · Abre ${this.escapeHTML(openStatus.nextOpenLabel)}` : ''} · Podés programar</span>`);
 
     container.style.display = 'block';
     container.innerHTML = `
@@ -3409,7 +3482,14 @@ class GodMarketApp {
       .map(v => window.productManager.getBusinessById(v.id))
       .filter(Boolean);
 
-    const closedStores = businessesInCart.filter(b => b.isOpen === false);
+    const storeStates = businessesInCart.map(b => ({
+      business: b,
+      status: window.productManager.getBusinessOpenStatus
+        ? window.productManager.getBusinessOpenStatus(b)
+        : { isOpenNow: b.isOpen !== false, scheduleStatus: b.isOpen === false ? 'manual_paused' : 'open', nextOpenLabel: null }
+    }));
+    const betweenShiftsStores = storeStates.filter(s => !s.status.isOpenNow && s.status.scheduleStatus === 'between_shifts');
+    const closedStores = storeStates.filter(s => !s.status.isOpenNow && s.status.scheduleStatus !== 'between_shifts');
     const fullTodayStores = businessesInCart.filter(b => b.dailySlotsRemaining === 0);
     const scheduleMode = this._checkoutScheduleMode || 'asap';
     const currentArgHour = this.getArgentinaCurrentHour();
@@ -3426,12 +3506,28 @@ class GodMarketApp {
       : [];
 
     const alerts = [];
-    if (closedStores.length > 0) {
-      const names = closedStores.map(b => this.escapeHTML(b.name)).join(', ');
+    if (betweenShiftsStores.length > 0 && scheduleMode === 'asap') {
+      const detail = betweenShiftsStores
+        .map(s => `${this.escapeHTML(s.business.name)}${s.status.nextOpenLabel ? ` (abre ${this.escapeHTML(s.status.nextOpenLabel)})` : ''}`)
+        .join(', ');
       alerts.push(`
         <div class="checkout-alert-item">
           <div>
-            <strong>${names} está cerrado en este momento.</strong>
+            <strong>${detail} está en pausa entre turnos.</strong>
+            <span>Podés dejar tu pedido programado para el próximo turno de hoy o para mañana.</span>
+          </div>
+          <button type="button" class="checkout-alert-btn" onclick="window.app.selectScheduleMode('today', document.getElementById('chip-time-today'))">Programar hoy</button>
+        </div>
+      `);
+    }
+    if (closedStores.length > 0 && (scheduleMode === 'asap' || scheduleMode === 'today')) {
+      const detail = closedStores
+        .map(s => `${this.escapeHTML(s.business.name)}${s.status.nextOpenLabel ? ` (abre ${this.escapeHTML(s.status.nextOpenLabel)})` : ''}`)
+        .join(', ');
+      alerts.push(`
+        <div class="checkout-alert-item">
+          <div>
+            <strong>${detail} está cerrado en este momento.</strong>
             <span>Podés dejar tu desayuno programado para mañana o la fecha que prefieras.</span>
           </div>
           <button type="button" class="checkout-alert-btn" onclick="window.app.selectScheduleMode('tomorrow', document.getElementById('chip-time-tomorrow'))">Programar mañana</button>
@@ -3514,13 +3610,19 @@ class GodMarketApp {
           const todayIso = new Date().toISOString().slice(0, 10);
           schedDateInput.min = todayIso;
         }
-        // Si algún local del carrito está cerrado ahora, preseleccionar Mañana (desayuno)
-        const hasClosedStore = window.cartManager.getVendorsInCart().some(v => {
+        // Si algún local del carrito está entre turnos o cerrado ahora, preseleccionar franja acorde
+        const vendorStates = window.cartManager.getVendorsInCart().map(v => {
           const b = window.productManager.getBusinessById(v.id);
-          return b && b.isOpen === false;
+          return b && window.productManager.getBusinessOpenStatus
+            ? window.productManager.getBusinessOpenStatus(b)
+            : { isOpenNow: !b || b.isOpen !== false, scheduleStatus: 'open' };
         });
+        const hasBetweenShifts = vendorStates.some(s => !s.isOpenNow && s.scheduleStatus === 'between_shifts');
+        const hasClosedStore = vendorStates.some(s => !s.isOpenNow && s.scheduleStatus !== 'between_shifts');
         if (hasClosedStore) {
           this.selectScheduleMode('tomorrow', document.getElementById('chip-time-tomorrow'));
+        } else if (hasBetweenShifts) {
+          this.selectScheduleMode('today', document.getElementById('chip-time-today'));
         }
         this.updateCheckoutCoverageBanner();
         // Pre-cargar datos del cliente guardados en el teléfono

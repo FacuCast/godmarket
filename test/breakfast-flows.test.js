@@ -247,6 +247,7 @@ test('seller and buyer breakfast flow APIs support store open/pause, product sto
       orderCutoffHour: 20,
       dailyOrderLimit: 5,
       deliveryTime: '30-45 min',
+      covers: ['assets/images/hero_breakfast.webp', 'assets/images/velvet_bakery.webp'],
       transferAlias: 'amanecer.desayunos.mp'
     })
   });
@@ -258,6 +259,8 @@ test('seller and buyer breakfast flow APIs support store open/pause, product sto
   assert.equal(regData.business.orderCutoffHour, 20);
   assert.equal(regData.business.dailyOrderLimit, 5);
   assert.equal(regData.business.dailySlotsRemaining, 5);
+  assert.deepEqual(regData.business.covers, ['assets/images/hero_breakfast.webp', 'assets/images/velvet_bakery.webp']);
+  assert.equal(regData.business.cover, 'assets/images/hero_breakfast.webp');
 
   const sellerHeaders = {
     'Content-Type': 'application/json',
@@ -443,4 +446,89 @@ test('seller and buyer breakfast flow APIs support store open/pause, product sto
     body: JSON.stringify({ phone: '1166778899', rating: 4 })
   });
   assert.equal(dupReviewRes.status, 409);
+
+  // 8. Horario cortado (2 turnos: 08:00-10:00 y 15:00-19:00) + validación de solapamiento
+  const overlapRes = await fetch(`${baseUrl}/api/seller/profile`, {
+    method: 'PUT',
+    headers: sellerHeaders,
+    body: JSON.stringify({
+      businessId: createdBusinessId,
+      updates: {
+        scheduleMode: 'split',
+        scheduleDays: 'Lun a sáb',
+        scheduleSlots: [
+          { open: '08:00', close: '16:00' },
+          { open: '15:00', close: '19:00' }
+        ]
+      }
+    })
+  });
+  assert.equal(overlapRes.status, 400);
+
+  const splitRes = await fetch(`${baseUrl}/api/seller/profile`, {
+    method: 'PUT',
+    headers: sellerHeaders,
+    body: JSON.stringify({
+      businessId: createdBusinessId,
+      updates: {
+        scheduleMode: 'split',
+        scheduleDays: 'Lun a sáb',
+        scheduleSlots: [
+          { open: '08:00', close: '10:00' },
+          { open: '15:00', close: '19:00' }
+        ]
+      }
+    })
+  });
+  assert.equal(splitRes.status, 200);
+  const splitData = await splitRes.json();
+  assert.equal(splitData.business.scheduleMode, 'split');
+  assert.equal(splitData.business.scheduleSlots.length, 2);
+  assert.equal(splitData.business.schedule, 'Lun a sáb · 08:00–10:00 y 15:00–19:00 hs');
+});
+
+test('Horario cortado calcula apertura automática, pausa entre turnos y próxima apertura en hora AR', () => {
+  const biz = {
+    isOpen: true,
+    scheduleMode: 'split',
+    scheduleDays: 'Lun a sáb',
+    scheduleSlots: [
+      { open: '08:00', close: '10:00' },
+      { open: '15:00', close: '19:00' }
+    ]
+  };
+
+  // Miércoles 2026-12-30 en UTC-3 (Argentina):
+  // 09:00 AR = 12:00 UTC -> Abierto turno mañana (cierra 10:00)
+  const morning = db.computeBusinessScheduleStatus(biz, new Date('2026-12-30T12:00:00Z'));
+  assert.equal(morning.isOpenNow, true);
+  assert.equal(morning.scheduleStatus, 'open');
+  assert.equal(morning.currentCloseLabel, '10:00');
+
+  // 12:30 AR = 15:30 UTC -> Pausa entre turnos (reabre hoy 15:00 hs)
+  const middayGap = db.computeBusinessScheduleStatus(biz, new Date('2026-12-30T15:30:00Z'));
+  assert.equal(middayGap.isOpenNow, false);
+  assert.equal(middayGap.scheduleStatus, 'between_shifts');
+  assert.equal(middayGap.nextOpenLabel, 'hoy 15:00 hs');
+
+  // 16:30 AR = 19:30 UTC -> Abierto turno tarde (cierra 19:00)
+  const afternoon = db.computeBusinessScheduleStatus(biz, new Date('2026-12-30T19:30:00Z'));
+  assert.equal(afternoon.isOpenNow, true);
+  assert.equal(afternoon.currentCloseLabel, '19:00');
+
+  // 20:30 AR = 23:30 UTC -> Cerrado por hoy (abre mañana 08:00 hs)
+  const evening = db.computeBusinessScheduleStatus(biz, new Date('2026-12-30T23:30:00Z'));
+  assert.equal(evening.isOpenNow, false);
+  assert.equal(evening.scheduleStatus, 'closed_hours');
+  assert.equal(evening.nextOpenLabel, 'mañana 08:00 hs');
+
+  // Sábado 2027-01-02 20:00 AR (23:00 UTC) -> Domingo cerrado (Lun a sáb), abre lun 08:00 hs
+  const satNight = db.computeBusinessScheduleStatus(biz, new Date('2027-01-02T23:00:00Z'));
+  assert.equal(satNight.isOpenNow, false);
+  assert.equal(satNight.nextOpenLabel, 'lun 08:00 hs');
+
+  // Pausa manual del vendedor siempre prevalece incluso durante el turno mañana
+  const paused = db.computeBusinessScheduleStatus({ ...biz, isOpen: false }, new Date('2026-12-30T12:00:00Z'));
+  assert.equal(paused.isOpenNow, false);
+  assert.equal(paused.scheduleStatus, 'manual_paused');
 });

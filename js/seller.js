@@ -22,6 +22,8 @@ class SellerPortalManager {
     this.sellerOrderFilter = 'all';
     this._knownOrderIds = new Set();
     this.pendingCoverUrl = null;
+    this.onboardCovers = ['assets/images/hero_breakfast.webp'];
+    this.dashCovers = [];
 
     // Estados de Mapa y Radio Circular de Envíos
     this.onboardMap = null;
@@ -246,6 +248,7 @@ class SellerPortalManager {
   }
 
   goToOnboardingStep(step) {
+    this.collapseAllSellerMaps();
     const safeStep = Math.max(1, Math.min(3, Number(step) || 1));
     this.onboardingStep = safeStep;
 
@@ -259,7 +262,11 @@ class SellerPortalManager {
     });
 
     if (safeStep === 2) {
+      this.syncSchedulePreview('onboard');
       setTimeout(() => this.initOnboardingMap(), 120);
+    }
+    if (safeStep === 3) {
+      this.syncOnboardingCoversUI();
     }
 
     const screen = document.getElementById('seller-onboarding-screen');
@@ -293,13 +300,13 @@ class SellerPortalManager {
     }
 
     if (fromStep === 2) {
-      const schedule = document.getElementById('onboard-schedule')?.value.trim() || '';
+      const sched = this.getScheduleData('onboard');
       const deliveryTime = document.getElementById('onboard-delivery-time')?.value.trim() || '';
       const deliveryFeeRaw = document.getElementById('onboard-delivery-fee')?.value;
       const deliveryFee = Number(deliveryFeeRaw);
-      if (!schedule) {
-        window.app?.showToast('Completá el horario de atención de tu local.', 'warn');
-        document.getElementById('onboard-schedule')?.focus();
+      if (!sched.valid) {
+        window.app?.showToast(sched.error || 'Revisá tu horario de atención.', 'warn');
+        document.getElementById('onboard-shift1-open')?.focus();
         return;
       }
       if (!deliveryTime) {
@@ -317,13 +324,427 @@ class SellerPortalManager {
     }
   }
 
+  // ============================================================================
+  // HORARIO DE ATENCIÓN: CORRIDO O CORTADO (2 TURNOS)
+  // ============================================================================
+
+  setScheduleMode(prefix, mode) {
+    const key = prefix === 'dash' ? 'dash' : 'onboard';
+    const safeMode = mode === 'split' ? 'split' : 'continuous';
+    const card = document.getElementById(`${key}-schedule-builder`);
+    const shift1Lbl = document.getElementById(`${key}-shift1-lbl`);
+    const shift1Close = document.getElementById(`${key}-shift1-close`);
+    const shift2Wrap = document.getElementById(`${key}-shift2-wrap`);
+    const shift2Open = document.getElementById(`${key}-shift2-open`);
+    const shift2Close = document.getElementById(`${key}-shift2-close`);
+    if (!card) return;
+
+    const wasSplit = card.classList.contains('is-split');
+    card.classList.toggle('is-split', safeMode === 'split');
+    card.querySelectorAll('.schedule-mode-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scheduleMode === safeMode);
+    });
+
+    if (shift1Lbl) shift1Lbl.textContent = safeMode === 'split' ? 'Turno mañana' : 'Horario';
+    if (shift2Wrap) shift2Wrap.style.display = safeMode === 'split' ? 'block' : 'none';
+
+    if (safeMode === 'split' && !wasSplit) {
+      // Si el cierre estaba en horario corrido de tarde (>= 15:00), proponer un corte típico de mañana (12:00)
+      if (shift1Close && shift1Close.value >= '15:00') {
+        shift1Close.value = '12:00';
+      }
+      if (shift2Open && !shift2Open.value) shift2Open.value = '15:00';
+      if (shift2Close && !shift2Close.value) shift2Close.value = '19:00';
+    } else if (safeMode === 'continuous' && wasSplit) {
+      if (shift1Close && shift2Close && shift2Close.value > shift1Close.value) {
+        shift1Close.value = shift2Close.value;
+      }
+    }
+
+    this.syncSchedulePreview(key);
+    window.gmSound?.('tap');
+  }
+
+  getScheduleData(prefix) {
+    const key = prefix === 'dash' ? 'dash' : 'onboard';
+    const card = document.getElementById(`${key}-schedule-builder`);
+    const isSplit = Boolean(card && card.classList.contains('is-split'));
+    const days = document.getElementById(`${key}-schedule-days`)?.value || 'Todos los días';
+    const s1Open = (document.getElementById(`${key}-shift1-open`)?.value || '').trim();
+    const s1Close = (document.getElementById(`${key}-shift1-close`)?.value || '').trim();
+    const s2Open = (document.getElementById(`${key}-shift2-open`)?.value || '').trim();
+    const s2Close = (document.getElementById(`${key}-shift2-close`)?.value || '').trim();
+
+    const toMin = (hhmm) => {
+      const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm);
+      return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : null;
+    };
+
+    const m1o = toMin(s1Open);
+    const m1c = toMin(s1Close);
+    if (m1o === null || m1c === null || m1o >= m1c) {
+      return {
+        valid: false,
+        error: isSplit
+          ? 'En el turno mañana la hora de cierre debe ser posterior a la de apertura.'
+          : 'La hora de cierre debe ser posterior a la hora de apertura.',
+        schedule: '',
+        scheduleMode: isSplit ? 'split' : 'continuous',
+        scheduleDays: days,
+        scheduleSlots: []
+      };
+    }
+
+    const slots = [{ open: s1Open, close: s1Close }];
+    if (isSplit) {
+      const m2o = toMin(s2Open);
+      const m2c = toMin(s2Close);
+      if (m2o === null || m2c === null || m2o >= m2c) {
+        return {
+          valid: false,
+          error: 'En el turno tarde la hora de cierre debe ser posterior a la de apertura.',
+          schedule: '',
+          scheduleMode: 'split',
+          scheduleDays: days,
+          scheduleSlots: []
+        };
+      }
+      if (m2o <= m1c) {
+        return {
+          valid: false,
+          error: 'El turno tarde debe empezar después de que cierre el turno mañana.',
+          schedule: '',
+          scheduleMode: 'split',
+          scheduleDays: days,
+          scheduleSlots: []
+        };
+      }
+      slots.push({ open: s2Open, close: s2Close });
+    }
+
+    const rangesText = slots.map(s => `${s.open}–${s.close}`).join(' y ');
+    const schedule = `${days} · ${rangesText} hs`;
+    return {
+      valid: true,
+      error: '',
+      schedule,
+      scheduleMode: isSplit ? 'split' : 'continuous',
+      scheduleDays: days,
+      scheduleSlots: slots
+    };
+  }
+
+  syncSchedulePreview(prefix) {
+    const key = prefix === 'dash' ? 'dash' : 'onboard';
+    const data = this.getScheduleData(key);
+    const previewEl = document.getElementById(`${key}-schedule-preview`);
+    const hiddenEl = document.getElementById(key === 'dash' ? 'dash-coverage-schedule' : 'onboard-schedule');
+
+    if (hiddenEl && data.valid) {
+      hiddenEl.value = data.schedule;
+    }
+    if (previewEl) {
+      previewEl.classList.toggle('is-invalid', !data.valid);
+      if (!data.valid) {
+        previewEl.textContent = data.error;
+      } else {
+        const autoNote = data.scheduleMode === 'split'
+          ? ' · Se pausa automáticamente entre turnos'
+          : '';
+        previewEl.textContent = `Los clientes verán: ${data.schedule}${autoNote}`;
+      }
+    }
+  }
+
+  populateScheduleBuilder(prefix, business) {
+    const key = prefix === 'dash' ? 'dash' : 'onboard';
+    const card = document.getElementById(`${key}-schedule-builder`);
+    if (!card || !business) return;
+
+    const daysSel = document.getElementById(`${key}-schedule-days`);
+    const s1Open = document.getElementById(`${key}-shift1-open`);
+    const s1Close = document.getElementById(`${key}-shift1-close`);
+    const s2Open = document.getElementById(`${key}-shift2-open`);
+    const s2Close = document.getElementById(`${key}-shift2-close`);
+
+    let slots = Array.isArray(business.scheduleSlots) ? business.scheduleSlots.filter(s => s && s.open && s.close) : [];
+    // Compatibilidad con locales guardados antes en texto libre (ej: "08:00 - 20:00 hs" o "08:00-10:00 y 15:00-19:00")
+    if (slots.length === 0 && typeof business.schedule === 'string') {
+      const matches = [...business.schedule.matchAll(/([01]?\d|2[0-3]):([0-5]\d)\s*(?:[-–]|a)\s*([01]?\d|2[0-3]):([0-5]\d)/gi)];
+      slots = matches.slice(0, 2).map(m => ({
+        open: `${m[1].padStart(2, '0')}:${m[2]}`,
+        close: `${m[3].padStart(2, '0')}:${m[4]}`
+      }));
+    }
+
+    const isSplit = business.scheduleMode === 'split' || slots.length === 2;
+    if (daysSel) {
+      const savedDays = business.scheduleDays || 'Todos los días';
+      const hasOpt = Array.from(daysSel.options).some(o => o.value === savedDays);
+      daysSel.value = hasOpt ? savedDays : 'Todos los días';
+    }
+    if (s1Open) s1Open.value = slots[0]?.open || '08:00';
+    if (s1Close) s1Close.value = slots[0]?.close || (isSplit ? '12:00' : '20:00');
+    if (s2Open) s2Open.value = slots[1]?.open || '15:00';
+    if (s2Close) s2Close.value = slots[1]?.close || '19:00';
+
+    card.classList.toggle('is-split', isSplit);
+    card.querySelectorAll('.schedule-mode-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scheduleMode === (isSplit ? 'split' : 'continuous'));
+    });
+    const shift1Lbl = document.getElementById(`${key}-shift1-lbl`);
+    const shift2Wrap = document.getElementById(`${key}-shift2-wrap`);
+    if (shift1Lbl) shift1Lbl.textContent = isSplit ? 'Turno mañana' : 'Horario';
+    if (shift2Wrap) shift2Wrap.style.display = isSplit ? 'block' : 'none';
+
+    this.syncSchedulePreview(key);
+  }
+
   selectOnboardingCover(btn) {
     if (!btn) return;
-    document.querySelectorAll('.onboard-cover-opt').forEach(el => el.classList.remove('active'));
-    btn.classList.add('active');
-    const coverInput = document.getElementById('onboard-cover');
-    if (coverInput) coverInput.value = btn.dataset.cover || 'assets/images/hero_breakfast.webp';
+    const coverUrl = btn.dataset.cover;
+    if (!coverUrl) return;
+    if (!Array.isArray(this.onboardCovers) || this.onboardCovers.length === 0) {
+      this.onboardCovers = ['assets/images/hero_breakfast.webp'];
+    }
+
+    const idx = this.onboardCovers.indexOf(coverUrl);
+    if (idx >= 0) {
+      if (this.onboardCovers.length === 1) {
+        window.app?.showToast('Dejá al menos 1 foto seleccionada como portada.', 'info');
+        return;
+      }
+      this.onboardCovers.splice(idx, 1);
+    } else {
+      if (this.onboardCovers.length >= 6) {
+        window.app?.showToast('Podés seleccionar hasta 6 fotos de portada.', 'warn');
+        return;
+      }
+      this.onboardCovers.push(coverUrl);
+    }
+
+    this._onboardTouchedCovers = true;
+    this.syncOnboardingCoversUI();
     window.gmSound?.('tap');
+  }
+
+  syncOnboardingCoversUI() {
+    if (!Array.isArray(this.onboardCovers) || this.onboardCovers.length === 0) {
+      this.onboardCovers = ['assets/images/hero_breakfast.webp'];
+    }
+    document.querySelectorAll('#onboard-cover-grid .onboard-cover-opt').forEach(el => {
+      const url = el.dataset.cover;
+      const orderIdx = this.onboardCovers.indexOf(url);
+      const isSelected = orderIdx >= 0;
+      el.classList.toggle('active', isSelected);
+      el.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+      const badge = el.querySelector('.cover-order-badge');
+      if (badge) badge.textContent = isSelected ? String(orderIdx + 1) : '';
+    });
+
+    const coverInput = document.getElementById('onboard-cover');
+    if (coverInput) coverInput.value = this.onboardCovers[0] || 'assets/images/hero_breakfast.webp';
+
+    const countEl = document.getElementById('onboard-covers-count');
+    if (countEl) {
+      const n = this.onboardCovers.length;
+      countEl.textContent = `${n} ${n === 1 ? 'seleccionada' : 'seleccionadas'} · La N° 1 será la portada principal`;
+    }
+  }
+
+  async handleOnboardingCoverUpload(input) {
+    const files = Array.from((input && input.files) || []);
+    if (!files.length) return;
+    const grid = document.getElementById('onboard-cover-grid');
+    if (!grid) return;
+
+    const isOnlyUntouchedDefault =
+      this.onboardCovers.length === 1 &&
+      this.onboardCovers[0] === 'assets/images/hero_breakfast.webp' &&
+      !this._onboardTouchedCovers;
+
+    const remaining = isOnlyUntouchedDefault ? 6 : Math.max(0, 6 - this.onboardCovers.length);
+    if (remaining === 0) {
+      window.app?.showToast('Ya alcanzaste el máximo de 6 fotos de portada. Desmarcá alguna para subir otra.', 'warn');
+      input.value = '';
+      return;
+    }
+
+    window.app?.showToast('Subiendo tu imagen...', 'info');
+    const uploadedList = [];
+    for (const file of files.slice(0, remaining)) {
+      try {
+        const uploadedUrl = await window.cloudinaryService.uploadImage(file);
+        if (!uploadedUrl || this.onboardCovers.includes(uploadedUrl) || uploadedList.includes(uploadedUrl)) continue;
+        uploadedList.push(uploadedUrl);
+      } catch (_) {}
+    }
+
+    if (uploadedList.length > 0) {
+      this._onboardTouchedCovers = true;
+      if (isOnlyUntouchedDefault) {
+        this.onboardCovers = [...uploadedList];
+      } else {
+        this.onboardCovers = [...uploadedList, ...this.onboardCovers].slice(0, 6);
+      }
+
+      const uploadTile = document.getElementById('onboard-cover-upload-tile');
+      uploadedList.slice().reverse().forEach(uploadedUrl => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'onboard-cover-opt active';
+        btn.dataset.cover = uploadedUrl;
+        btn.onclick = () => this.selectOnboardingCover(btn);
+        btn.innerHTML = `<span class="cover-order-badge"></span><img src="${window.app.escapeHTML(window.app.safeImageUrl(uploadedUrl))}" alt="Mi foto"><span>Mi foto</span>`;
+        if (uploadTile && uploadTile.parentNode === grid) {
+          uploadTile.insertAdjacentElement('afterend', btn);
+        } else {
+          grid.prepend(btn);
+        }
+      });
+    }
+
+    input.value = '';
+    this.syncOnboardingCoversUI();
+    if (uploadedList.length > 0) {
+      window.gmSound?.('success');
+      window.app?.showToast(
+        uploadedList.length === 1
+          ? 'Tu imagen se subió y quedó como portada principal.'
+          : `${uploadedList.length} fotos propias agregadas a tu portada.`,
+        'success'
+      );
+    } else {
+      window.app?.showToast('No se pudo cargar la imagen. Probá con otra foto en JPG, PNG o WebP.', 'warn');
+    }
+  }
+
+  fitSellerMapToCircle(map, circle, animate = true) {
+    if (!map || !circle) return;
+    try {
+      const bounds = circle.getBounds();
+      if (bounds && bounds.isValid()) {
+        map.fitBounds(bounds, {
+          padding: [28, 28],
+          maxZoom: 15,
+          animate
+        });
+      }
+    } catch (_) {}
+  }
+
+  collapseAllSellerMaps() {
+    ['onboard', 'dash'].forEach(mode => {
+      const shell = document.getElementById(`${mode}-map-shell`);
+      if (shell && shell.classList.contains('is-expanded')) {
+        this.toggleSellerMapExpand(mode, false);
+      }
+    });
+  }
+
+  toggleSellerMapExpand(mode, forceState = null) {
+    const key = mode === 'dash' ? 'dash' : 'onboard';
+    const shell = document.getElementById(`${key}-map-shell`);
+    const btn = document.getElementById(`btn-expand-${key}-map`);
+    if (!shell) return;
+
+    const willExpand = typeof forceState === 'boolean'
+      ? forceState
+      : !shell.classList.contains('is-expanded');
+
+    shell.classList.toggle('is-expanded', willExpand);
+    document.body.classList.toggle('seller-map-expanded', willExpand);
+
+    if (btn) {
+      btn.classList.toggle('is-expanded-active', willExpand);
+      btn.innerHTML = willExpand
+        ? `${this.icon('minimize', 13)}<span>Listo / Reducir</span>`
+        : `${this.icon('maximize', 13)}<span>Ampliar</span>`;
+      btn.title = willExpand ? 'Volver al formulario' : 'Ver el mapa en pantalla amplia';
+    }
+
+    if (this._mapExpandEscHandler) {
+      document.removeEventListener('keydown', this._mapExpandEscHandler);
+      this._mapExpandEscHandler = null;
+    }
+    if (willExpand) {
+      this._mapExpandEscHandler = (ev) => {
+        if (ev.key === 'Escape') {
+          this.toggleSellerMapExpand(key, false);
+        }
+      };
+      document.addEventListener('keydown', this._mapExpandEscHandler);
+    }
+
+    const map = key === 'dash' ? this.dashMap : this.onboardMap;
+    const circle = key === 'dash' ? this.dashCircle : this.onboardCircle;
+    if (map) {
+      setTimeout(() => {
+        map.invalidateSize();
+        this.fitSellerMapToCircle(map, circle, false);
+      }, 60);
+      setTimeout(() => {
+        map.invalidateSize();
+        this.fitSellerMapToCircle(map, circle, true);
+      }, 240);
+    }
+    window.gmSound?.('tap');
+  }
+
+  async geocodeSellerAddress(mode) {
+    const isDash = mode === 'dash';
+    const addressInput = document.getElementById(isDash ? 'dash-coverage-address' : 'onboard-address');
+    const neighInput = document.getElementById(isDash ? 'dash-coverage-neighborhood' : 'onboard-neighborhood');
+    const rawAddress = addressInput ? addressInput.value.trim() : '';
+    const neighborhood = (neighInput ? neighInput.value.trim() : '') || 'Garín';
+
+    if (rawAddress.length < 3) {
+      this.collapseAllSellerMaps();
+      window.app?.showToast('Escribí primero tu calle y altura arriba para ubicarla en el mapa.', 'info');
+      if (addressInput) addressInput.focus();
+      return;
+    }
+
+    window.app?.showToast('Buscando dirección en el mapa...', 'info');
+    try {
+      const queries = [
+        `${rawAddress}, ${neighborhood}, Buenos Aires, Argentina`,
+        `${rawAddress}, Partido de Escobar, Buenos Aires, Argentina`
+      ];
+      let found = null;
+      for (const q of queries) {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, {
+          headers: { 'Accept-Language': 'es' }
+        });
+        if (!res.ok) continue;
+        const rows = await res.json();
+        if (Array.isArray(rows) && rows.length > 0) {
+          const lat = parseFloat(rows[0].lat);
+          const lng = parseFloat(rows[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            found = { lat, lng };
+            break;
+          }
+        }
+      }
+
+      if (!found) {
+        window.app?.showToast('No encontramos esa altura exacta. Podés tocar en el mapa o arrastrar el pin directo a tu local.', 'warn');
+        return;
+      }
+
+      if (isDash) {
+        this.setDashboardCoords(found.lat, found.lng);
+        this.fitSellerMapToCircle(this.dashMap, this.dashCircle, true);
+      } else {
+        this.setOnboardingCoords(found.lat, found.lng);
+        this.fitSellerMapToCircle(this.onboardMap, this.onboardCircle, true);
+      }
+      window.gmSound?.('success');
+      window.app?.showToast('Dirección ubicada en el mapa. Ajustá el marcador si hace falta.', 'success');
+    } catch (_) {
+      window.app?.showToast('No pudimos conectar con el buscador de calles. Marcá tu local tocando el mapa.', 'warn');
+    }
   }
 
   initOnboardingMap() {
@@ -373,7 +794,7 @@ class SellerPortalManager {
     setTimeout(() => {
       if (this.onboardMap) {
         this.onboardMap.invalidateSize();
-        this.onboardMap.setView([this.onboardLat, this.onboardLng], 13);
+        this.fitSellerMapToCircle(this.onboardMap, this.onboardCircle, false);
       }
     }, 200);
   }
@@ -391,7 +812,7 @@ class SellerPortalManager {
     if (this.onboardCircle) this.onboardCircle.setLatLng([this.onboardLat, this.onboardLng]);
   }
 
-  updateOnboardingRadius(km) {
+  updateOnboardingRadius(km, opts = {}) {
     this.onboardRadius = km;
     const slider = document.getElementById('onboard-radius-slider');
     const valBadge = document.getElementById('onboard-radius-val');
@@ -403,9 +824,10 @@ class SellerPortalManager {
 
     if (this.onboardCircle) {
       this.onboardCircle.setRadius(km * 1000);
+      this.fitSellerMapToCircle(this.onboardMap, this.onboardCircle, opts.animate !== false);
     }
 
-    document.querySelectorAll('.onboarding-field-group .radius-chip').forEach(chip => {
+    document.querySelectorAll('#onboard-map-shell .radius-chip').forEach(chip => {
       chip.classList.toggle('active', parseFloat(chip.textContent) === km);
     });
   }
@@ -419,16 +841,14 @@ class SellerPortalManager {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         this.setOnboardingCoords(pos.coords.latitude, pos.coords.longitude);
-        if (this.onboardMap) {
-          this.onboardMap.setView([pos.coords.latitude, pos.coords.longitude], 14);
-        }
+        this.fitSellerMapToCircle(this.onboardMap, this.onboardCircle, true);
         if (window.app && typeof window.app.showToast === 'function') {
-          window.app.showToast('Ubicación fijada con éxito por GPS');
+          window.app.showToast('Ubicación fijada con éxito por GPS', 'success');
         }
       },
       (err) => {
         console.warn('GPS error:', err);
-        alert('No se pudo obtener la ubicación GPS automáticamente. Puedes hacer clic en el mapa para marcar tu local.');
+        alert('No se pudo obtener la ubicación GPS automáticamente. Podés hacer clic en el mapa para marcar tu local.');
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
@@ -692,7 +1112,8 @@ class SellerPortalManager {
     const neighborhood = document.getElementById('onboard-neighborhood')?.value.trim();
     const address = document.getElementById('onboard-address')?.value.trim();
     const phone = document.getElementById('onboard-phone')?.value.trim();
-    const schedule = document.getElementById('onboard-schedule')?.value.trim();
+    const schedData = this.getScheduleData('onboard');
+    const schedule = schedData.schedule || document.getElementById('onboard-schedule')?.value.trim();
     const deliveryFee = document.getElementById('onboard-delivery-fee')?.value.trim();
     const freeShippingFrom = document.getElementById('onboard-free-shipping')?.value.trim();
     const cutoffRaw = document.getElementById('onboard-cutoff-hour')?.value ?? '';
@@ -702,7 +1123,10 @@ class SellerPortalManager {
     const acceptsScheduledOrders = document.getElementById('onboard-accepts-scheduled')?.checked !== false;
     const deliveryTime = document.getElementById('onboard-delivery-time')?.value.trim();
     const description = document.getElementById('onboard-desc')?.value.trim();
-    const cover = document.getElementById('onboard-cover')?.value.trim() || 'assets/images/hero_breakfast.webp';
+    const covers = Array.isArray(this.onboardCovers) && this.onboardCovers.length > 0
+      ? [...this.onboardCovers]
+      : [document.getElementById('onboard-cover')?.value.trim() || 'assets/images/hero_breakfast.webp'];
+    const cover = covers[0];
     const transferAlias = document.getElementById('onboard-transfer-alias')?.value.trim() || '';
     const transferAccountHolder = document.getElementById('onboard-transfer-holder')?.value.trim() || '';
     const avatar = {
@@ -720,8 +1144,8 @@ class SellerPortalManager {
       this.goToOnboardingStep(1);
       return;
     }
-    if (!schedule || !deliveryTime || deliveryFee === '') {
-      window.app?.showToast('Completá horarios, demora estimada y costo de envío en el Paso 2.', 'warn');
+    if (!schedData.valid || !schedule || !deliveryTime || deliveryFee === '') {
+      window.app?.showToast(schedData.error || 'Completá horarios, demora estimada y costo de envío en el Paso 2.', 'warn');
       this.goToOnboardingStep(2);
       return;
     }
@@ -741,6 +1165,9 @@ class SellerPortalManager {
       address,
       phone,
       schedule,
+      scheduleMode: schedData.scheduleMode,
+      scheduleDays: schedData.scheduleDays,
+      scheduleSlots: schedData.scheduleSlots,
       deliveryFee,
       freeShippingFrom: freeShippingFrom !== '' ? Number(freeShippingFrom) : 45000,
       acceptsScheduledOrders,
@@ -751,6 +1178,7 @@ class SellerPortalManager {
       transferAccountHolder,
       avatar,
       cover,
+      covers,
       description,
       lat,
       lng,
@@ -863,10 +1291,28 @@ class SellerPortalManager {
     if (phoneEl) phoneEl.innerHTML = `${this.icon('whatsapp', 14)} ${window.app.escapeHTML(this.currentBusiness.phone || 'Sin configurar')}`;
 
     if (openPillEl) {
-      openPillEl.style.color = isOpen ? 'var(--success)' : 'var(--warning)';
-      openPillEl.innerHTML = isOpen
-        ? '<span class="promo-dot"></span> Recibiendo pedidos'
-        : `${this.icon('pause', 12)} Pausado · Solo programados`;
+      const liveStatus = window.productManager && typeof window.productManager.getBusinessOpenStatus === 'function'
+        ? window.productManager.getBusinessOpenStatus(this.currentBusiness)
+        : {
+            isOpenNow: isOpen && this.currentBusiness.isOpenNow !== false,
+            scheduleStatus: this.currentBusiness.scheduleStatus || (isOpen ? 'open' : 'manual_paused'),
+            currentCloseLabel: this.currentBusiness.currentCloseLabel || null,
+            nextOpenLabel: this.currentBusiness.nextOpenLabel || null
+          };
+
+      if (!isOpen) {
+        openPillEl.style.color = 'var(--warning)';
+        openPillEl.innerHTML = `${this.icon('pause', 12)} Pausado manualmente · Solo programados`;
+      } else if (!liveStatus.isOpenNow && liveStatus.scheduleStatus === 'between_shifts') {
+        openPillEl.style.color = 'var(--warning)';
+        openPillEl.innerHTML = `${this.icon('clock', 12)} Entre turnos · Abre ${window.app.escapeHTML(liveStatus.nextOpenLabel || '')}`;
+      } else if (!liveStatus.isOpenNow) {
+        openPillEl.style.color = 'var(--warning)';
+        openPillEl.innerHTML = `${this.icon('clock', 12)} Fuera de horario${liveStatus.nextOpenLabel ? ` · Abre ${window.app.escapeHTML(liveStatus.nextOpenLabel)}` : ''}`;
+      } else {
+        openPillEl.style.color = 'var(--success)';
+        openPillEl.innerHTML = `<span class="promo-dot"></span> Recibiendo pedidos${liveStatus.currentCloseLabel ? ` · hasta ${window.app.escapeHTML(liveStatus.currentCloseLabel)} hs` : ''}`;
+      }
     }
     if (capacityPillEl) {
       const limit = Number(this.currentBusiness.dailyOrderLimit || 0);
@@ -1703,6 +2149,7 @@ class SellerPortalManager {
   }
 
   switchTab(tabName) {
+    this.collapseAllSellerMaps();
     this.activeTab = tabName;
     window.gmSound?.('tap');
     document.querySelectorAll('.seller-tab-btn').forEach(btn => {
@@ -1806,18 +2253,16 @@ class SellerPortalManager {
     const nameInput = document.getElementById('dash-profile-name');
     const taglineInput = document.getElementById('dash-profile-tagline');
     const descInput = document.getElementById('dash-profile-description');
-    const coverPreview = document.getElementById('dash-cover-preview');
     const addrInput = document.getElementById('dash-coverage-address');
     const neighInput = document.getElementById('dash-coverage-neighborhood');
     if (nameInput) nameInput.value = this.currentBusiness.name || '';
     if (taglineInput) taglineInput.value = this.currentBusiness.tagline || '';
     if (descInput) descInput.value = this.currentBusiness.description || '';
-    if (coverPreview) {
-      coverPreview.src = window.app
-        ? window.app.safeImageUrl(this.currentBusiness.cover, 'assets/images/hero_breakfast.webp')
-        : (this.currentBusiness.cover || 'assets/images/hero_breakfast.webp');
-    }
+    this.dashCovers = Array.isArray(this.currentBusiness.covers) && this.currentBusiness.covers.length > 0
+      ? [...this.currentBusiness.covers]
+      : [this.currentBusiness.cover || 'assets/images/hero_breakfast.webp'];
     this.pendingCoverUrl = null;
+    this.renderDashCoversGallery();
     if (addrInput) addrInput.value = this.currentBusiness.address || '';
     if (neighInput) neighInput.value = this.currentBusiness.neighborhood || '';
     const transferAliasInput = document.getElementById('dash-transfer-alias');
@@ -1836,6 +2281,7 @@ class SellerPortalManager {
     if (deliveryFeeInput) deliveryFeeInput.value = this.currentBusiness.deliveryFee !== undefined ? this.currentBusiness.deliveryFee : 1500;
     if (freeShippingInput) freeShippingInput.value = this.currentBusiness.freeShippingFrom !== undefined ? this.currentBusiness.freeShippingFrom : 45000;
     if (scheduleInput) scheduleInput.value = this.currentBusiness.schedule || '';
+    this.populateScheduleBuilder('dash', this.currentBusiness);
     if (deliveryTimeInput) deliveryTimeInput.value = this.currentBusiness.deliveryTime || '';
     if (scheduledToggle) scheduledToggle.checked = this.currentBusiness.acceptsScheduledOrders !== false;
     if (cutoffSelect) cutoffSelect.value = (this.currentBusiness.orderCutoffHour !== null && this.currentBusiness.orderCutoffHour !== undefined) ? String(this.currentBusiness.orderCutoffHour) : '';
@@ -1886,12 +2332,12 @@ class SellerPortalManager {
       this.dashMarker.setLatLng([this.dashLat, this.dashLng]);
       this.dashCircle.setLatLng([this.dashLat, this.dashLng]);
       this.dashCircle.setRadius(this.dashRadius * 1000);
-      this.dashMap.setView([this.dashLat, this.dashLng], 13);
     }
 
     setTimeout(() => {
       if (this.dashMap) {
         this.dashMap.invalidateSize();
+        this.fitSellerMapToCircle(this.dashMap, this.dashCircle, false);
       }
     }, 200);
   }
@@ -1904,7 +2350,7 @@ class SellerPortalManager {
     if (this.dashCircle) this.dashCircle.setLatLng([this.dashLat, this.dashLng]);
   }
 
-  updateDashboardRadius(km) {
+  updateDashboardRadius(km, opts = {}) {
     this.dashRadius = km;
     const slider = document.getElementById('dash-radius-slider');
     const valBadge = document.getElementById('dash-radius-val');
@@ -1914,9 +2360,10 @@ class SellerPortalManager {
 
     if (this.dashCircle) {
       this.dashCircle.setRadius(km * 1000);
+      this.fitSellerMapToCircle(this.dashMap, this.dashCircle, opts.animate !== false);
     }
 
-    document.querySelectorAll('#tab-pane-coverage .radius-chip').forEach(chip => {
+    document.querySelectorAll('#dash-map-shell .radius-chip').forEach(chip => {
       chip.classList.toggle('active', parseFloat(chip.textContent) === km);
     });
   }
@@ -1930,33 +2377,90 @@ class SellerPortalManager {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         this.setDashboardCoords(pos.coords.latitude, pos.coords.longitude);
-        if (this.dashMap) {
-          this.dashMap.setView([pos.coords.latitude, pos.coords.longitude], 14);
-        }
+        this.fitSellerMapToCircle(this.dashMap, this.dashCircle, true);
         if (window.app && typeof window.app.showToast === 'function') {
-          window.app.showToast('Ubicación actualizada por GPS');
+          window.app.showToast('Ubicación actualizada por GPS', 'success');
         }
       },
       (err) => {
         console.warn('GPS error:', err);
-        alert('No se pudo obtener la ubicación GPS automáticamente. Puedes hacer clic en el mapa para marcar tu local.');
+        alert('No se pudo obtener la ubicación GPS automáticamente. Podés hacer clic en el mapa para marcar tu local.');
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
   }
 
+  renderDashCoversGallery() {
+    const container = document.getElementById('dash-covers-gallery');
+    const countEl = document.getElementById('dash-covers-count');
+    if (!container) return;
+    if (!Array.isArray(this.dashCovers) || this.dashCovers.length === 0) {
+      this.dashCovers = [this.currentBusiness?.cover || 'assets/images/hero_breakfast.webp'];
+    }
+    if (countEl) {
+      countEl.textContent = `${this.dashCovers.length} de 6 fotos · La N° 1 es tu portada principal`;
+    }
+    const addTileHtml = this.dashCovers.length < 6 ? `
+      <button type="button" class="dash-cover-upload-tile" onclick="document.getElementById('dash-cover-file-input')?.click()" title="Subir fotos propias desde tu celular o PC">
+        <span class="upload-tile-icon">${this.icon('camera', 20)}</span>
+        <strong>Subir mi foto</strong>
+        <small>Hasta ${6 - this.dashCovers.length} más</small>
+      </button>
+    ` : '';
+    container.innerHTML = addTileHtml + this.dashCovers.map((url, idx) => `
+      <div class="dash-cover-card ${idx === 0 ? 'is-primary' : ''}">
+        <span class="cover-order-badge">${idx === 0 ? '1 · Principal' : idx + 1}</span>
+        <img src="${window.app.escapeHTML(window.app.safeImageUrl(url, 'assets/images/hero_breakfast.webp'))}" alt="Portada ${idx + 1}">
+        <div class="dash-cover-card-actions">
+          ${idx > 0 ? `<button type="button" onclick="window.sellerPortal.makeDashCoverPrimary(${idx})" title="Usar como portada principal">Principal</button>` : '<span class="dash-cover-primary-lbl">Activa</span>'}
+          ${this.dashCovers.length > 1 ? `<button type="button" class="danger" onclick="window.sellerPortal.removeDashCover(${idx})" title="Quitar foto">Quitar</button>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  makeDashCoverPrimary(index) {
+    if (!Array.isArray(this.dashCovers) || index <= 0 || index >= this.dashCovers.length) return;
+    const [picked] = this.dashCovers.splice(index, 1);
+    this.dashCovers.unshift(picked);
+    this.renderDashCoversGallery();
+    window.gmSound?.('tap');
+    window.app?.showToast('Portada principal cambiada. Tocá "Guardar cambios" para aplicar.', 'info');
+  }
+
+  removeDashCover(index) {
+    if (!Array.isArray(this.dashCovers) || this.dashCovers.length <= 1) return;
+    this.dashCovers.splice(index, 1);
+    this.renderDashCoversGallery();
+    window.gmSound?.('remove');
+  }
+
   async handleCoverPhotoUpload(input) {
-    const file = input && input.files && input.files[0];
-    if (!file) return;
-    window.app?.showToast('Subiendo foto de portada...', 'info');
-    try {
-      const uploadedUrl = await window.cloudinaryService.uploadImage(file);
-      this.pendingCoverUrl = uploadedUrl;
-      const preview = document.getElementById('dash-cover-preview');
-      if (preview) preview.src = uploadedUrl;
+    const files = Array.from((input && input.files) || []);
+    if (!files.length) return;
+    const remaining = Math.max(0, 6 - this.dashCovers.length);
+    if (remaining === 0) {
+      window.app?.showToast('Ya tenés 6 fotos en tu galería. Quitá alguna para sumar otra.', 'warn');
+      input.value = '';
+      return;
+    }
+    window.app?.showToast('Subiendo fotos de portada...', 'info');
+    let added = 0;
+    for (const file of files.slice(0, remaining)) {
+      try {
+        const uploadedUrl = await window.cloudinaryService.uploadImage(file);
+        if (uploadedUrl && !this.dashCovers.includes(uploadedUrl)) {
+          this.dashCovers.push(uploadedUrl);
+          added += 1;
+        }
+      } catch (_) {}
+    }
+    input.value = '';
+    this.renderDashCoversGallery();
+    if (added > 0) {
       window.gmSound?.('success');
-      window.app?.showToast('Portada cargada. Tocá "Guardar cambios" para aplicarla.', 'success');
-    } catch (err) {
+      window.app?.showToast(`${added} ${added === 1 ? 'foto sumada' : 'fotos sumadas'}. Tocá "Guardar cambios" para publicar.`, 'success');
+    } else {
       window.app?.showToast('No se pudo cargar la imagen de portada.', 'error');
     }
   }
@@ -1987,7 +2491,12 @@ class SellerPortalManager {
     const dailyOrderLimit = dailyLimitRaw !== undefined && dailyLimitRaw !== '' && Number.isFinite(Number(dailyLimitRaw))
       ? Math.max(0, Math.floor(Number(dailyLimitRaw)))
       : (this.currentBusiness.dailyOrderLimit || 0);
-    const schedule = document.getElementById('dash-coverage-schedule')?.value.trim() || this.currentBusiness.schedule || '';
+    const schedData = this.getScheduleData('dash');
+    if (!schedData.valid) {
+      window.app?.showToast(schedData.error || 'Revisá tu horario de atención.', 'warn');
+      return;
+    }
+    const schedule = schedData.schedule || document.getElementById('dash-coverage-schedule')?.value.trim() || this.currentBusiness.schedule || '';
     const deliveryTime = document.getElementById('dash-coverage-delivery-time')?.value.trim() || this.currentBusiness.deliveryTime || '';
     const btn = document.getElementById('btn-save-dash-coverage');
 
@@ -1996,11 +2505,16 @@ class SellerPortalManager {
       btn.textContent = 'Guardando cambios...';
     }
 
+    const safeCovers = Array.isArray(this.dashCovers) && this.dashCovers.length > 0
+      ? [...this.dashCovers]
+      : [this.currentBusiness.cover || 'assets/images/hero_breakfast.webp'];
+
     const updates = {
       name,
       tagline,
       description,
-      ...(this.pendingCoverUrl ? { cover: this.pendingCoverUrl } : {}),
+      cover: safeCovers[0],
+      covers: safeCovers,
       lat: this.dashLat,
       lng: this.dashLng,
       deliveryRadiusKm: this.dashRadius,
@@ -2015,6 +2529,9 @@ class SellerPortalManager {
       orderCutoffHour,
       dailyOrderLimit,
       schedule,
+      scheduleMode: schedData.scheduleMode,
+      scheduleDays: schedData.scheduleDays,
+      scheduleSlots: schedData.scheduleSlots,
       deliveryTime
     };
 

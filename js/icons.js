@@ -381,7 +381,19 @@
     'printer':
       '<polyline points="6 9 6 2 18 2 18 9"/>' +
       '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>' +
-      '<rect x="6" y="14" width="12" height="8"/>'
+      '<rect x="6" y="14" width="12" height="8"/>',
+
+    'maximize':
+      '<polyline points="15 3 21 3 21 9"/>' +
+      '<polyline points="9 21 3 21 3 15"/>' +
+      '<line x1="21" y1="3" x2="14" y2="10"/>' +
+      '<line x1="3" y1="21" x2="10" y2="14"/>',
+
+    'minimize':
+      '<polyline points="4 14 10 14 10 20"/>' +
+      '<polyline points="20 10 14 10 14 4"/>' +
+      '<line x1="14" y1="10" x2="21" y2="3"/>' +
+      '<line x1="3" y1="21" x2="10" y2="14"/>'
   };
 
   function gmIcon(name, className = '', size = 18) {

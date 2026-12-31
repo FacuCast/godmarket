@@ -1,5 +1,5 @@
-// Service Worker para GOD MARKET PWA (v31 - Paid Extras, Capacity, Cutoff & Verified Reviews)
-const CACHE_NAME = 'godmarket-v31';
+// Service Worker para GOD MARKET PWA (v35 - Custom Cover Upload Tile)
+const CACHE_NAME = 'godmarket-v35';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

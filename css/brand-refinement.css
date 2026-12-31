@@ -1096,3 +1096,101 @@
   color: var(--green-deep) !important;
   font-weight: 700 !important;
 }
+
+/* Galería Multi-Portada de Tienda (Tarjeta + Store Spotlight Carousel) */
+.cafeteria-gallery-count {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(14, 27, 22, 0.86);
+  border: 1px solid rgba(244, 239, 230, 0.18);
+  color: var(--cream);
+  font-size: 0.67rem;
+  font-weight: 600;
+  z-index: 3;
+}
+
+.store-cover-carousel-wrap {
+  position: relative;
+}
+
+.store-cover-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 239, 230, 0.25);
+  background: rgba(14, 27, 22, 0.78);
+  color: var(--cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.store-cover-nav:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--green-deep);
+}
+
+.store-cover-nav.prev { left: 12px; }
+.store-cover-nav.next { right: 12px; }
+
+.store-cover-counter {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(14, 27, 22, 0.82);
+  border: 1px solid rgba(244, 239, 230, 0.2);
+  color: var(--cream);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  z-index: 4;
+}
+
+.store-cover-thumbs {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 4;
+}
+
+.store-cover-thumb {
+  width: 40px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid rgba(244, 239, 230, 0.35);
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: opacity 0.16s ease, border-color 0.16s ease;
+}
+
+.store-cover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.store-cover-thumb.active {
+  border-color: var(--primary);
+  opacity: 1;
+}

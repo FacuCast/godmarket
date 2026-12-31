@@ -94,6 +94,46 @@ function getArgentinaDateKey() {
   }
 }
 
+const ARG_WEEKDAY_MAP = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+const ARG_DAY_SHORT_ES = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+
+function parseScheduleTimeToMinutes(hhmm) {
+  if (typeof hhmm !== 'string') return null;
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim());
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
+function getScheduleActiveDays(daysLabel) {
+  const norm = String(daysLabel || '').trim().toLowerCase();
+  if (norm === 'lun a sáb' || norm === 'lun a sab') return [1, 2, 3, 4, 5, 6];
+  if (norm === 'lun a vie') return [1, 2, 3, 4, 5];
+  if (norm === 'mar a dom') return [0, 2, 3, 4, 5, 6];
+  if (norm === 'sáb y dom' || norm === 'sab y dom') return [0, 6];
+  return [0, 1, 2, 3, 4, 5, 6];
+}
+
+function getArgentinaNowParts(nowDate = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(nowDate);
+    const weekdayStr = parts.find(p => p.type === 'weekday')?.value || 'Mon';
+    const hour = parseInt(parts.find(p => p.type === 'hour')?.value || '0', 10);
+    const minute = parseInt(parts.find(p => p.type === 'minute')?.value || '0', 10);
+    const dayIndex = ARG_WEEKDAY_MAP[weekdayStr] !== undefined ? ARG_WEEKDAY_MAP[weekdayStr] : nowDate.getUTCDay();
+    return { dayIndex, minutes: (Number.isFinite(hour) ? hour : 0) * 60 + (Number.isFinite(minute) ? minute : 0) };
+  } catch {
+    const argMs = nowDate.getTime() - 3 * 60 * 60 * 1000;
+    const d = new Date(argMs);
+    return { dayIndex: d.getUTCDay(), minutes: d.getUTCHours() * 60 + d.getUTCMinutes() };
+  }
+}
+
 // Conexión PostgreSQL (Supabase)
 let sqlPool = null;
 const pendingSqlWrites = new Set();
@@ -828,6 +868,81 @@ const db = {
       promoSlotNumber: business.promoSlotNumber || null
     };
   },
+  computeBusinessScheduleStatus(business, nowDate = new Date()) {
+    if (!business || business.isOpen === false) {
+      return {
+        isOpenNow: false,
+        scheduleStatus: 'manual_paused',
+        currentCloseLabel: null,
+        nextOpenLabel: null
+      };
+    }
+
+    const rawSlots = Array.isArray(business.scheduleSlots) ? business.scheduleSlots : [];
+    const validSlots = rawSlots
+      .map(s => {
+        if (!s || typeof s !== 'object') return null;
+        const openMin = parseScheduleTimeToMinutes(s.open);
+        const closeMin = parseScheduleTimeToMinutes(s.close);
+        if (openMin === null || closeMin === null || openMin >= closeMin) return null;
+        return { open: s.open.trim(), close: s.close.trim(), openMin, closeMin };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.openMin - b.openMin);
+
+    if (validSlots.length === 0) {
+      return {
+        isOpenNow: true,
+        scheduleStatus: 'open',
+        currentCloseLabel: null,
+        nextOpenLabel: null
+      };
+    }
+
+    const { dayIndex, minutes } = getArgentinaNowParts(nowDate);
+    const activeDays = getScheduleActiveDays(business.scheduleDays);
+
+    if (activeDays.includes(dayIndex)) {
+      const currentSlot = validSlots.find(s => minutes >= s.openMin && minutes < s.closeMin);
+      if (currentSlot) {
+        return {
+          isOpenNow: true,
+          scheduleStatus: 'open',
+          currentCloseLabel: currentSlot.close,
+          nextOpenLabel: null
+        };
+      }
+      const laterToday = validSlots.find(s => s.openMin > minutes);
+      if (laterToday) {
+        return {
+          isOpenNow: false,
+          scheduleStatus: minutes > validSlots[0].openMin ? 'between_shifts' : 'closed_hours',
+          currentCloseLabel: null,
+          nextOpenLabel: `hoy ${laterToday.open} hs`
+        };
+      }
+    }
+
+    for (let offset = 1; offset <= 7; offset++) {
+      const nextDay = (dayIndex + offset) % 7;
+      if (activeDays.includes(nextDay)) {
+        const dayPrefix = offset === 1 ? 'mañana' : ARG_DAY_SHORT_ES[nextDay];
+        return {
+          isOpenNow: false,
+          scheduleStatus: 'closed_hours',
+          currentCloseLabel: null,
+          nextOpenLabel: `${dayPrefix} ${validSlots[0].open} hs`
+        };
+      }
+    }
+
+    return {
+      isOpenNow: false,
+      scheduleStatus: 'closed_hours',
+      currentCloseLabel: null,
+      nextOpenLabel: null
+    };
+  },
   enrichBusinessWithPromo(business) {
     if (!business) return null;
     const todayOrdersCount = this.getTodayOrdersCountForBusiness(business.id);
@@ -838,6 +953,7 @@ const db = {
     return {
       ...business,
       ...this.computeBusinessPromoState(business),
+      ...this.computeBusinessScheduleStatus(business),
       todayOrdersCount,
       dailySlotsRemaining
     };

@@ -154,10 +154,11 @@ const authLimiter = rateLimit({
 // ============================================================================
 // 3. PARSERS DE CUERPO (LIMITACIÓN ESTRICTA DE PAYLOADS CONTRA DOS)
 // ============================================================================
-// Límite de 1MB para endpoints comunes; las imágenes usan su parser limitado por ruta.
+// Límite de 1MB para endpoints comunes; carga de perfiles/portadas hasta 4MB; /api/upload usa 12MB.
 app.use((req, res, next) => {
   if (req.path === '/api/upload') return next();
-  return express.json({ limit: '1mb' })(req, res, next);
+  const limit = (req.path === '/api/seller/register' || req.path === '/api/seller/profile') ? '4mb' : '1mb';
+  return express.json({ limit })(req, res, next);
 });
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 registerMcpRoutes(app, db, apiLimiter);
@@ -169,6 +170,22 @@ function sanitizeInput(str, maxLen = 300) {
     .slice(0, maxLen)
     .replace(/[<>]/g, '')
     .trim();
+}
+
+function sanitizeCoverList(coversInput, fallbackCover = 'assets/images/hero_breakfast.webp') {
+  const safeFallback = sanitizeImageUrl(fallbackCover, 'assets/images/hero_breakfast.webp');
+  if (!Array.isArray(coversInput)) return [safeFallback];
+  const seen = new Set();
+  const list = [];
+  for (const raw of coversInput) {
+    if (typeof raw !== 'string') continue;
+    const clean = sanitizeImageUrl(raw, '');
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    list.push(clean);
+    if (list.length >= 6) break;
+  }
+  return list.length > 0 ? list : [safeFallback];
 }
 
 function sanitizeProductExtras(extrasInput) {
@@ -187,6 +204,50 @@ function sanitizeProductExtras(extrasInput) {
     if (clean.length >= 10) break;
   }
   return clean;
+}
+
+function sanitizeScheduleSlots(rawSlots) {
+  if (rawSlots === undefined || rawSlots === null) {
+    return { valid: true, slots: [] };
+  }
+  if (!Array.isArray(rawSlots) || rawSlots.length > 2) {
+    return { valid: false, error: 'Podés configurar 1 turno corrido o 2 turnos (horario cortado).' };
+  }
+  const timeRe = /^([01]\d|2[0-3]):([0-5]\d)$/;
+  const parsed = [];
+  for (const slot of rawSlots) {
+    if (!slot || typeof slot !== 'object') {
+      return { valid: false, error: 'Formato de turno horario no válido.' };
+    }
+    const open = String(slot.open || '').trim();
+    const close = String(slot.close || '').trim();
+    const mOpen = timeRe.exec(open);
+    const mClose = timeRe.exec(close);
+    if (!mOpen || !mClose) {
+      return { valid: false, error: 'Ingresá horas válidas en formato HH:MM para tus turnos.' };
+    }
+    const openMin = parseInt(mOpen[1], 10) * 60 + parseInt(mOpen[2], 10);
+    const closeMin = parseInt(mClose[1], 10) * 60 + parseInt(mClose[2], 10);
+    if (openMin >= closeMin) {
+      return { valid: false, error: 'La hora de cierre de cada turno debe ser posterior a la de apertura.' };
+    }
+    parsed.push({ open, close, openMin, closeMin });
+  }
+  parsed.sort((a, b) => a.openMin - b.openMin);
+  if (parsed.length === 2 && parsed[1].openMin <= parsed[0].closeMin) {
+    return { valid: false, error: 'El turno tarde debe comenzar después de que cierre el turno mañana.' };
+  }
+  return {
+    valid: true,
+    slots: parsed.map(s => ({ open: s.open, close: s.close }))
+  };
+}
+
+function formatScheduleText(slots, daysLabel = '') {
+  if (!Array.isArray(slots) || slots.length === 0) return '';
+  const ranges = slots.map(s => `${s.open}–${s.close}`).join(' y ');
+  const prefix = daysLabel ? `${daysLabel} · ` : '';
+  return `${prefix}${ranges} hs`;
 }
 
 function sanitizeImageUrl(value, fallback) {
@@ -454,6 +515,9 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       address,
       phone,
       schedule,
+      scheduleMode,
+      scheduleDays,
+      scheduleSlots,
       deliveryTime,
       deliveryFee,
       freeShippingFrom,
@@ -463,6 +527,7 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       dailyOrderLimit,
       avatar,
       cover,
+      covers,
       description,
       transferAlias,
       transferAccountHolder
@@ -487,7 +552,17 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       return res.status(400).json({ error: 'El número de WhatsApp debe contener entre 8 y 20 dígitos.' });
     }
 
-    if (typeof schedule !== 'string' || !schedule.trim() ||
+    const slotsResult = sanitizeScheduleSlots(scheduleSlots);
+    if (!slotsResult.valid) {
+      return res.status(400).json({ error: slotsResult.error });
+    }
+    const cleanScheduleDays = sanitizeInput(scheduleDays || '', 40);
+    const derivedSchedule = slotsResult.slots.length > 0
+      ? formatScheduleText(slotsResult.slots, cleanScheduleDays)
+      : '';
+    const effectiveScheduleInput = (typeof schedule === 'string' && schedule.trim()) ? schedule : derivedSchedule;
+
+    if (!effectiveScheduleInput ||
         typeof deliveryTime !== 'string' || !deliveryTime.trim() ||
         deliveryFee === undefined || deliveryFee === null || String(deliveryFee).trim() === '') {
       return res.status(400).json({ error: 'Completá el horario, la demora estimada y el costo base de envío.' });
@@ -536,7 +611,8 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
     const cleanTagline = sanitizeInput(tagline || 'Pastelería & Cafetería Artesanal', 120);
     const cleanNeighborhood = sanitizeInput(neighborhood || 'Garín', 80);
     const cleanAddress = sanitizeInput(address || 'Garín', 120);
-    const cleanSchedule = sanitizeInput(schedule, 60);
+    const cleanSchedule = sanitizeInput(effectiveScheduleInput, 90);
+    const cleanScheduleMode = scheduleMode === 'split' || slotsResult.slots.length === 2 ? 'split' : 'continuous';
     const cleanDesc = sanitizeInput(description || 'Elaboración artesanal con los mejores ingredientes.', 500);
     const cleanDeliveryTime = sanitizeInput(deliveryTime, 40);
     if (!cleanSchedule || !cleanDeliveryTime) {
@@ -568,9 +644,13 @@ app.post('/api/seller/register', verifySellerAuth, async (req, res) => {
       distance: '1.0 km',
       isOpen: true,
       schedule: cleanSchedule,
+      scheduleMode: cleanScheduleMode,
+      scheduleDays: cleanScheduleDays,
+      scheduleSlots: slotsResult.slots,
       avatar: ['🍰', '☕', '🥐', '🥑', '🎁', '🍪'].includes(avatar) ? avatar : '🍰',
       badge: grantFoundingPromo ? '🎁 Precio de Local · 0% Servicio' : '✨ Nuevo en GOD MARKET',
-      cover: sanitizeImageUrl(cover || seller.picture, 'assets/images/hero_breakfast.webp'),
+      cover: sanitizeCoverList(covers, cover || seller.picture)[0],
+      covers: sanitizeCoverList(covers, cover || seller.picture),
       phone: cleanPhone,
       transferAlias: sanitizeInput(transferAlias, 100),
       transferAccountHolder: sanitizeInput(transferAccountHolder, 100),
@@ -664,10 +744,11 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
     }
 
     const allowedFields = new Set([
-      'name', 'tagline', 'neighborhood', 'address', 'phone', 'schedule', 'deliveryTime',
+      'name', 'tagline', 'neighborhood', 'address', 'phone', 'schedule', 'scheduleMode',
+      'scheduleDays', 'scheduleSlots', 'deliveryTime',
       'deliveryFee', 'freeShippingFrom', 'isOpen', 'acceptsScheduledOrders', 'minLeadTimeHours',
       'orderCutoffHour', 'dailyOrderLimit',
-      'avatar', 'cover', 'lat', 'lng', 'deliveryRadiusKm', 'description',
+      'avatar', 'cover', 'covers', 'lat', 'lng', 'deliveryRadiusKm', 'description',
       'transferAlias', 'transferAccountHolder'
     ]);
     const cleanUpdates = {};
@@ -679,7 +760,7 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
         return res.status(400).json({ error: `El valor de ${field} no es válido.` });
       }
     }
-    for (const field of ['name', 'tagline', 'neighborhood', 'address', 'phone', 'schedule', 'deliveryTime', 'description', 'avatar', 'cover', 'transferAlias', 'transferAccountHolder']) {
+    for (const field of ['name', 'tagline', 'neighborhood', 'address', 'phone', 'schedule', 'scheduleMode', 'scheduleDays', 'deliveryTime', 'description', 'avatar', 'cover', 'transferAlias', 'transferAccountHolder']) {
       if (cleanUpdates[field] !== undefined && typeof cleanUpdates[field] !== 'string') {
         return res.status(400).json({ error: `El valor de ${field} no es válido.` });
       }
@@ -699,7 +780,25 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
         return res.status(400).json({ error: 'El número de WhatsApp debe contener al menos 8 dígitos.' });
       }
     }
-    if (cleanUpdates.schedule !== undefined) cleanUpdates.schedule = sanitizeInput(cleanUpdates.schedule, 60);
+    if (cleanUpdates.schedule !== undefined) cleanUpdates.schedule = sanitizeInput(cleanUpdates.schedule, 90);
+    if (cleanUpdates.scheduleDays !== undefined) cleanUpdates.scheduleDays = sanitizeInput(cleanUpdates.scheduleDays, 40);
+    if (cleanUpdates.scheduleMode !== undefined) {
+      cleanUpdates.scheduleMode = cleanUpdates.scheduleMode === 'split' ? 'split' : 'continuous';
+    }
+    if (cleanUpdates.scheduleSlots !== undefined) {
+      const slotsResult = sanitizeScheduleSlots(cleanUpdates.scheduleSlots);
+      if (!slotsResult.valid) {
+        return res.status(400).json({ error: slotsResult.error });
+      }
+      cleanUpdates.scheduleSlots = slotsResult.slots;
+      if (cleanUpdates.scheduleMode === undefined) {
+        cleanUpdates.scheduleMode = slotsResult.slots.length === 2 ? 'split' : 'continuous';
+      }
+      if (!cleanUpdates.schedule && slotsResult.slots.length > 0) {
+        const daysLbl = cleanUpdates.scheduleDays !== undefined ? cleanUpdates.scheduleDays : (existing.scheduleDays || '');
+        cleanUpdates.schedule = sanitizeInput(formatScheduleText(slotsResult.slots, daysLbl), 90);
+      }
+    }
     if (cleanUpdates.deliveryTime !== undefined) cleanUpdates.deliveryTime = sanitizeInput(cleanUpdates.deliveryTime, 40);
     if (cleanUpdates.description !== undefined) cleanUpdates.description = sanitizeInput(cleanUpdates.description, 500);
     if (cleanUpdates.transferAlias !== undefined) cleanUpdates.transferAlias = sanitizeInput(cleanUpdates.transferAlias, 100);
@@ -709,6 +808,13 @@ app.put('/api/seller/profile', verifySellerAuth, async (req, res) => {
     }
     if (cleanUpdates.cover !== undefined) {
       cleanUpdates.cover = sanitizeImageUrl(cleanUpdates.cover, existing.cover);
+    }
+    if (cleanUpdates.covers !== undefined) {
+      if (!Array.isArray(cleanUpdates.covers)) {
+        return res.status(400).json({ error: 'La galería de portadas no es válida.' });
+      }
+      cleanUpdates.covers = sanitizeCoverList(cleanUpdates.covers, cleanUpdates.cover || existing.cover);
+      cleanUpdates.cover = cleanUpdates.covers[0];
     }
     if (cleanUpdates.orderCutoffHour !== undefined) {
       if (cleanUpdates.orderCutoffHour === null || String(cleanUpdates.orderCutoffHour).trim() === '') {

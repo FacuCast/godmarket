@@ -130,3 +130,248 @@ a {
     padding: 32px 0 44px;
   }
 }
+
+/* ============================================================================
+   SEO LANDING PAGES & STORE SSR PAGES (ATELIER PORTEÑO)
+   ============================================================================ */
+.seo-landing-article {
+  max-width: 900px;
+}
+
+.seo-breadcrumbs {
+  font-size: 0.78rem;
+  color: var(--page-muted);
+  margin-bottom: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.seo-breadcrumbs a {
+  text-decoration: none;
+}
+
+.seo-breadcrumbs a:hover {
+  text-decoration: underline;
+}
+
+.seo-lead {
+  font-size: 1.02rem;
+  line-height: 1.65;
+}
+
+.seo-hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0 26px;
+}
+
+.seo-cta-solid {
+  background: var(--page-gold);
+  color: #0e1b16 !important;
+  border-color: var(--page-gold);
+}
+
+.seo-btn-sm {
+  margin-top: 0;
+  padding: 7px 13px;
+  font-size: 0.8rem;
+}
+
+.seo-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 22px 0 28px;
+}
+
+.seo-highlight-card {
+  background: rgba(244, 239, 230, 0.03);
+  border: 1px solid var(--page-border);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.seo-highlight-card h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--page-text);
+}
+
+.seo-highlight-card p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.seo-cards-grid,
+.seo-products-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.seo-store-card,
+.seo-product-card {
+  background: rgba(14, 27, 22, 0.65);
+  border: 1px solid var(--page-border);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.seo-card-media img,
+.seo-product-card img {
+  width: 100%;
+  height: 155px;
+  object-fit: cover;
+  display: block;
+}
+
+.seo-card-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.seo-card-body h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--page-text);
+}
+
+.seo-card-body h3 a {
+  color: var(--page-text);
+  text-decoration: none;
+}
+
+.seo-card-body h3 a:hover {
+  color: var(--page-gold);
+}
+
+.seo-card-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  flex: 1;
+}
+
+.seo-card-meta {
+  font-size: 0.76rem;
+  color: var(--page-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.seo-card-actions,
+.seo-product-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.seo-link-muted {
+  font-size: 0.8rem;
+  color: var(--page-muted);
+}
+
+.seo-price {
+  color: var(--page-gold);
+  font-size: 1.05rem;
+}
+
+.seo-callout-box {
+  background: rgba(200, 169, 106, 0.08);
+  border: 1px solid rgba(200, 169, 106, 0.32);
+  border-radius: 14px;
+  padding: 20px;
+  margin: 24px 0;
+}
+
+.seo-callout-box h2 {
+  margin-top: 0;
+}
+
+.seo-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.seo-faq-item {
+  background: rgba(244, 239, 230, 0.03);
+  border: 1px solid var(--page-border);
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+
+.seo-faq-item summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--page-text);
+  font-size: 0.94rem;
+}
+
+.seo-faq-item p {
+  margin: 10px 0 2px;
+  font-size: 0.88rem;
+}
+
+.seo-zones-wrap,
+.seo-store-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.seo-zone-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--page-border);
+  background: rgba(244, 239, 230, 0.04);
+  color: var(--page-text);
+  font-size: 0.8rem;
+  text-decoration: none;
+}
+
+a.seo-zone-pill:hover {
+  border-color: var(--page-gold);
+  color: var(--page-gold);
+}
+
+.seo-store-hero {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 1fr;
+  gap: 22px;
+  align-items: start;
+  margin-bottom: 24px;
+}
+
+.seo-store-hero-img {
+  width: 100%;
+  height: 230px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid var(--page-border);
+}
+
+@media (max-width: 700px) {
+  .seo-store-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .seo-store-hero-img {
+    height: 190px;
+  }
+}
